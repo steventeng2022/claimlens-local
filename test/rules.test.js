@@ -24,6 +24,18 @@ const CASES = {
     yes: ['It is safe for everyone', 'Prices will never rise', 'All vaccines are tested', 'It is 100% safe'],
     no: ['Some people are affected', 'It was fine after all', 'They were not there at all']
   },
+  'common-knowledge': {
+    yes: [
+      'It is common knowledge that the river floods in May', "It's no secret that rents rose",
+      'It’s common knowledge that the bridge is closed', 'As we all know, the town is growing',
+      'Everyone knows the train runs late', 'EVERYBODY KNOWS the park is closing'
+    ],
+    no: [
+      'It is not common knowledge that the river floods', 'It is a secret',
+      'As we all learned, the bus is late',
+      'Not everyone knows the timetable', 'Everyone knew the answer'
+    ]
+  },
   comparison: {
     yes: ['It is the largest economy in Europe', 'This is the most dangerous road', 'Tea is healthier than coffee', 'Unemployment hit a record high'],
     no: ['The mountain is high', 'At least five people came', 'It cost more than 200 dollars']

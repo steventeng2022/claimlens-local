@@ -56,6 +56,15 @@
       ]
     },
     {
+      id: 'common-knowledge', label: 'Assumed agreement', weight: 1,
+      ask: 'What evidence supports this claim besides people agreeing with it?',
+      patterns: [
+        /\bit(?: is|'s) (?:common knowledge|no secret)\b/i,
+        /\bas we all know\b/i,
+        /(?<!\bnot )\b(?:everyone|everybody) knows\b/i
+      ]
+    },
+    {
       id: 'comparison', label: 'Ranking or comparison', weight: 2,
       ask: 'Compared with what? Is it the same measure over the same period?',
       patterns: [

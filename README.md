@@ -15,7 +15,7 @@ It is based on [ClaimLens](https://github.com/steventeng2022/claimlens), a Tradi
 ## What it does
 
 - Splits text into up to eight claims and sets opinions aside.
-- Flags eight warning signs, such as unnamed sources, absolute wording and cause-and-effect claims, each with a question to answer.
+- Flags nine warning signs, such as unnamed sources, absolute wording and cause-and-effect claims, each with a question to answer.
 - Suggests search words and links to Google Fact Check, Snopes, Full Fact, Google Scholar and Wikipedia.
 - Sets each claim's status from the sources you add: supported, contradicted, sources disagree, missing context, out of date or no evidence yet.
 - Copies the report as Markdown and keeps the last 12 reports in the browser.
