@@ -98,7 +98,7 @@
     {
       id: 'sensational', label: 'Sensational wording', weight: 1,
       ask: 'What facts and sources support this claim apart from the dramatic wording?',
-      patterns: [/\b(?:you (?:won't|will not) believe|the shocking truth|doctors hate this)\b/i]
+      patterns: [/\b(?:you (?:won't|will not) believe|the shocking truth|doctors hate this|this one trick|shocking (?:footage|video|new proof)|you need to see this)\b/i]
     },
     {
       id: 'pressure', label: 'Pressure to share', weight: 0,
