@@ -77,3 +77,13 @@ test('the copied report lists each claim, its status and its sources', () => {
   assert.match(text, /Original post: https:\/\/example\.com\/post/);
   assert.match(text, /The Earth is flat[\s\S]*Status: Contradicted[\s\S]*Space agency https:\/\/example\.com\/earth[\s\S]*The Earth is round/);
 });
+
+test('only copied examples warn about made-up sources immediately below the heading', () => {
+  const report = { sourceUrl: 'https://example.com/post', claims: [claimWith()] };
+  const note = 'This is an example. The sources are made up to show how a report works.';
+  const normal = toMarkdown(report);
+  assert.ok(normal.startsWith('# ClaimLens report\n\nOriginal post:'));
+  assert.ok(!normal.includes(note));
+  assert.equal(toMarkdown({ ...report, isDemo: false }), normal);
+  assert.equal(toMarkdown({ ...report, isDemo: true }), normal.replace('Original post:', `${note}\n\nOriginal post:`));
+});
