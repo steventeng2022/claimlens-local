@@ -19,6 +19,8 @@ body.dark .input-card{border-color:#46554d}
 .field::placeholder{color:#9aa39f}
 .input-card .field{margin-bottom:16px}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
+/* Keep restored focus clear of the sticky header and mobile navigation. */
+#claimsList :focus{scroll-margin-block:88px}
 .status.contradicted{color:var(--red);background:#fbe9e6}
 .status.opinion{color:#5f6864;background:#edf0ee}
 .checks{list-style:none;margin:0 0 24px;padding:0}

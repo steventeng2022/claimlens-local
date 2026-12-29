@@ -243,15 +243,35 @@ $('#claimsList').addEventListener('submit', event => {
   if (saved) showToast('Source added');
 });
 
+function restoreClaimFocus(target) {
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+}
+
 $('#claimsList').addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const index = Number(button.closest('[data-claim]').dataset.claim);
   const claim = current.claims[index];
-  if (button.dataset.action === 'remove-source') claim.evidence.splice(button.dataset.source, 1);
-  if (button.dataset.action === 'toggle-opinion') claim.opinion = !claim.opinion;
-  if (button.dataset.action === 'remove-claim') current.claims.splice(index, 1);
-  updateReport();
+  const { action, source } = button.dataset;
+  if (action === 'remove-source') {
+    claim.evidence.splice(source, 1);
+    const saved = updateReport();
+    restoreClaimFocus($(`[data-claim="${index}"] summary`));
+    if (saved) showToast('Source removed');
+  } else if (action === 'toggle-opinion') {
+    claim.opinion = !claim.opinion;
+    updateReport();
+    restoreClaimFocus($(`[data-claim="${index}"] [data-action="toggle-opinion"]`));
+  } else if (action === 'remove-claim') {
+    current.claims.splice(index, 1);
+    const saved = updateReport();
+    const next = Math.min(index, current.claims.length - 1);
+    const target = next < 0 ? $('#claimsList .empty') : $(`[data-claim="${next}"] h3`);
+    target.tabIndex = -1;
+    restoreClaimFocus(target);
+    if (saved) showToast('Claim removed');
+  }
 });
 
 $('#historyList').addEventListener('click', event => {

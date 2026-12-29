@@ -26,7 +26,8 @@ function loadApp({ writeFails = false, readFails = false } = {}) {
         },
         addEventListener(name, handler) { this.listeners[name] = handler; },
         querySelector: () => null,
-        focus() {}
+        focus() { document.activeElement = this; },
+        scrollIntoView() {}
       });
     }
     return elements.get(selector);
@@ -100,3 +101,27 @@ test('healthy storage still saves new reports, edits and theme preference', () =
   app.element('#themeBtn').listeners.click();
   assert.equal(app.storage.get('claimlens-local-theme'), 'dark');
 });
+
+for (const writeFails of [false, true]) {
+  test(`claim actions restore focus when saving ${writeFails ? 'fails' : 'succeeds'}`, () => {
+    const app = loadApp({ writeFails });
+    app.element('#claimInput').value = example;
+    app.element('#analyzeBtn').listeners.click();
+    submitSource(app);
+
+    function click(action, selector, message) {
+      const button = { dataset: { action, source: '0' }, closest: () => ({ dataset: { claim: '0' } }) };
+      app.document.activeElement = button;
+      app.element('#toast').textContent = '';
+      app.element('#claimsList').listeners.click({ target: { closest: () => button } });
+      assert.equal(app.document.activeElement, app.element(selector));
+      if (writeFails) assert.match(app.element('#toast').textContent, /not saved/i);
+      else assert.equal(app.element('#toast').textContent, message);
+    }
+
+    click('remove-source', '[data-claim="0"] summary', 'Source removed');
+    click('toggle-opinion', '[data-claim="0"] [data-action="toggle-opinion"]', '');
+    click('remove-claim', '#claimsList .empty', 'Claim removed');
+    assert.equal(app.document.activeElement.tabIndex, -1);
+  });
+}
