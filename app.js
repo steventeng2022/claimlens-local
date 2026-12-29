@@ -61,11 +61,25 @@ function countStatuses(claims) {
 
 // ---------- Views ----------
 
+let pageLoaded = false;
+
 function route(id) {
-  $$('.view').forEach(view => view.classList.toggle('active-view', view.id === id));
-  $$('.topbar nav a').forEach(link => link.classList.toggle('active', link.hash === '#' + id));
+  const view = document.getElementById(id);
+  const changed = !view?.classList.contains('active-view');
+  $$('.view').forEach(item => item.classList.toggle('active-view', item.id === id));
+  $$('.topbar nav a').forEach(link => {
+    const isCurrent = link.hash === '#' + id;
+    link.classList.toggle('active', isCurrent);
+    if (isCurrent) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
   window.scrollTo({ top: 0 });
   if (id === 'history') renderHistory();
+  if (changed && pageLoaded) {
+    const heading = view?.querySelector('h1, h2');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+  }
 }
 
 function evidenceHTML(item, index) {
@@ -261,3 +275,5 @@ const savedId = location.hash.match(/^#report=(.+)$/)?.[1];
 const savedReport = savedId && loadHistory().find(item => item.id === savedId);
 if (savedReport) openReport(savedReport);
 else if (['#history', '#about'].includes(location.hash)) route(location.hash.slice(1));
+
+pageLoaded = true;
