@@ -106,7 +106,10 @@
   const OPINION = /\b(?:I (?:think|feel|believe|like|love|hate|prefer|hope|wish)|in my (?:opinion|view)|should|beautiful|delicious|awesome|boring|ugly)\b/i;
   const HARD_SIGNS = ['number', 'vague-source', 'cause', 'date'];
 
-  const api = { RULES, OPINION, HARD_SIGNS };
+  // Only skip standalone prompts, since a claim can mention the same wording.
+  const NAVIGATION_PROMPT = /^(?:read more at our site|follow us for updates|click here to subscribe)!*$/i;
+
+  const api = { RULES, OPINION, HARD_SIGNS, NAVIGATION_PROMPT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClaimLensRules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

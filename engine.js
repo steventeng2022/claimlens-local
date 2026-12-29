@@ -2,7 +2,7 @@
 // whether a claim is true: a claim's status comes only from the sources the reader adds.
 (function (root) {
   const isNode = typeof module !== 'undefined' && module.exports;
-  const { RULES, OPINION, HARD_SIGNS } = isNode ? require('./rules.js') : root.ClaimLensRules;
+  const { RULES, OPINION, HARD_SIGNS, NAVIGATION_PROMPT } = isNode ? require('./rules.js') : root.ClaimLensRules;
 
   const MAX_CLAIMS = 8;
   const MIN_WORDS = 3;
@@ -104,6 +104,7 @@
     const candidates = splitSentences(text)
       .filter(sentence => !/\?["”’')\]]*$/.test(sentence))
       .map(cleanClaim)
+      .filter(sentence => !NAVIGATION_PROMPT.test(sentence))
       .filter(sentence => wordsIn(sentence).length >= MIN_WORDS && !seen.has(sentence) && seen.add(sentence))
       .map((sentence, order) => {
         const flags = findFlags(sentence);

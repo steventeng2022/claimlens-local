@@ -44,6 +44,25 @@ test('skips questions, repeats and very short pieces', () => {
   assert.deepEqual(claims.map(claim => claim.text), ['The Earth is flat']);
 });
 
+test('skips standalone navigation prompts', () => {
+  const { claims } = extractClaims('Read more at our site. Follow us for updates. Click here to subscribe.');
+  assert.deepEqual(claims, []);
+});
+
+test('keeps a navigation phrase inside a claim', () => {
+  const { claims } = extractClaims('CLICK HERE TO SUBSCRIBE!\nReaders click here to subscribe.');
+  assert.deepEqual(claims.map(claim => claim.text), ['Readers click here to subscribe']);
+});
+
+test('keeps claims about following, clicking and subscribing', () => {
+  const { claims } = extractClaims('Police follow new rules. Readers click 20 links a day. More people subscribe to the paper.');
+  assert.deepEqual(claims.map(claim => claim.text), [
+    'Police follow new rules',
+    'Readers click 20 links a day',
+    'More people subscribe to the paper'
+  ]);
+});
+
 test('marks opinions, unless the sentence also states something checkable', () => {
   const [opinion, mixed] = extractClaims('I think this movie is beautiful. I think rents rose 20% last year.').claims;
   assert.equal(opinion.opinion, true);
