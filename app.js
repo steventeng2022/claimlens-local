@@ -182,13 +182,38 @@ function updateReport() {
 
 function renderHistory() {
   const reports = loadHistory();
+  const head = $('#history .simple-head');
+  let clearBtn = $('#clearHistoryBtn');
+  if (!clearBtn) {
+    clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.id = 'clearHistoryBtn';
+    clearBtn.className = 'history-clear-btn';
+    clearBtn.textContent = 'Delete all';
+    clearBtn.addEventListener('click', () => {
+      if (!confirm('Delete all saved reports?')) return;
+      try {
+        localStorage.removeItem(HISTORY_KEY);
+      } catch {
+        showToast('Your browser blocked storage. History could not be cleared.');
+        return;
+      }
+      current = null;
+      renderHistory();
+      $('#history .empty')?.focus();
+      showToast('History cleared');
+    });
+    head.appendChild(clearBtn);
+  }
+  clearBtn.hidden = !reports.length;
   $('#historyList').innerHTML = reports.length
     ? reports.map(report => {
       const checkable = report.claims.filter(claim => claimStatus(claim).status !== 'OPINION');
       const sourced = checkable.filter(claim => claim.evidence.length).length;
-      return `<button class="history-card" data-id="${escapeHTML(report.id)}"><h3>${escapeHTML(report.title)}</h3><p>${new Date(report.date).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })} · ${report.claims.length} ${report.claims.length === 1 ? 'claim' : 'claims'}</p><span>${sourced} of ${checkable.length} have a source</span></button>`;
+      const dateLabel = new Date(report.date).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
+      return `<div class="history-card" data-id="${escapeHTML(report.id)}"><button type="button" class="history-open" data-action="open-report"><h3>${escapeHTML(report.title)}</h3><p>${escapeHTML(dateLabel)} · ${report.claims.length} ${report.claims.length === 1 ? 'claim' : 'claims'}</p><span>${sourced} of ${checkable.length} have a source</span></button><button type="button" class="history-delete" data-action="delete-report" aria-label="Delete report from ${escapeHTML(dateLabel)}">Delete</button></div>`;
     }).join('')
-    : '<div class="empty">No reports yet. Check a post and it will show up here.</div>';
+    : '<div class="empty" tabindex="-1">No reports yet. Check a post and it will show up here.</div>';
 }
 
 // ---------- Actions ----------
@@ -275,8 +300,30 @@ $('#claimsList').addEventListener('click', event => {
 });
 
 $('#historyList').addEventListener('click', event => {
-  const card = event.target.closest('[data-id]');
-  const report = card && loadHistory().find(item => item.id === card.dataset.id);
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const card = button.closest('[data-id]');
+  const id = card?.dataset.id;
+  if (!id) return;
+  if (button.dataset.action === 'delete-report') {
+    const index = $$('#historyList .history-card').indexOf(card);
+    const reports = loadHistory().filter(item => item.id !== id);
+    try {
+      if (reports.length) localStorage.setItem(HISTORY_KEY, JSON.stringify(reports));
+      else localStorage.removeItem(HISTORY_KEY);
+    } catch {
+      showToast('Your browser blocked storage. Report could not be deleted.');
+      return;
+    }
+    if (current?.id === id) current = null;
+    renderHistory();
+    const nextButtons = $$('#historyList .history-delete');
+    if (nextButtons.length) nextButtons[Math.min(index, nextButtons.length - 1)].focus();
+    else $('#history .empty')?.focus();
+    showToast('Report deleted');
+    return;
+  }
+  const report = loadHistory().find(item => item.id === id);
   if (report) openReport(report);
 });
 
