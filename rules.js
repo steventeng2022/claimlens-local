@@ -10,8 +10,10 @@
 (function (root) {
   const MONTH = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.?';
   const YEAR = '(?:19|20)\\d{2}';
+  // "They march 20 miles" and "march 10,000 steps" are amounts, not days in March.
+  const AMOUNT = ',\\d{3}\\b| (?:miles?|mi|km|kilomet(?:er|re)s?|met(?:er|re)s?|yards?|feet|blocks?|laps?|steps?|times?|hours?|minutes?|days?|weeks?)\\b';
   const DATE = new RegExp([
-    `\\b${MONTH} \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? ${YEAR}\\b)?`,
+    `\\b${MONTH} \\d{1,2}(?:st|nd|rd|th)?\\b(?!${AMOUNT})(?:,? ${YEAR}\\b)?`,
     `\\b\\d{1,2}(?:st|nd|rd|th)?(?: of)? ${MONTH}(?: ${YEAR})?\\b`,
     `\\b${MONTH} ${YEAR}\\b`,
     `\\b(?:in|since|by|until|before|after|from|during) (?:${MONTH}|${YEAR})(?![\\w%]|,\\d| (?:people|cases|deaths))`,
@@ -78,6 +80,11 @@
       id: 'recency', label: 'Vague timing', weight: 1,
       ask: 'When was this, exactly? Could it be old news?',
       patterns: [/\b(?:latest|recent(?:ly)?|just (?:announced|released|confirmed|banned|approved)|today|yesterday|tonight|breaking|coming soon|(?:this|last|next) (?:week|month|year)|last night|new (?:study|studies|research|report|evidence|law|laws|rules?))\b/i]
+    },
+    {
+      id: 'sensational', label: 'Sensational wording', weight: 1,
+      ask: 'What facts and sources support this claim apart from the dramatic wording?',
+      patterns: [/\b(?:you (?:won't|will not) believe|the shocking truth|doctors hate this)\b/i]
     },
     {
       id: 'pressure', label: 'Pressure to share', weight: 0,
