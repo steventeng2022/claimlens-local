@@ -98,3 +98,19 @@ test('written amounts are checkable without deciding truth', () => {
   assert.ok(claims[0].flags.includes('number'));
   assert.equal(claimStatus(claims[0]).status, 'UNVERIFIED');
 });
+
+test('prefixed month-day dates do not leave the day as a separate number', () => {
+  for (const text of [
+    'The bank is closed until March 20',
+    'Send the form by October 1, 2026',
+    'It rained from March 20 to April 5',
+    'It opened in March',
+    'It passed in September 2024',
+    'It opens after Nov. 3rd',
+    'It begins during July 5, 2027',
+  ]) {
+    assert.deepEqual(findFlags(text), ['date'], text);
+  }
+  assert.deepEqual(findFlags('The soldiers march 20 miles'), ['number']);
+  assert.deepEqual(findFlags('The bank paid 20 people by March 20'), ['number', 'date']);
+});

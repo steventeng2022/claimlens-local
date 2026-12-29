@@ -16,7 +16,8 @@
     `\\b${MONTH} \\d{1,2}(?:st|nd|rd|th)?\\b(?!${AMOUNT})(?:,? ${YEAR}\\b)?`,
     `\\b\\d{1,2}(?:st|nd|rd|th)?(?: of)? ${MONTH}(?: ${YEAR})?\\b`,
     `\\b${MONTH} ${YEAR}\\b`,
-    `\\b(?:in|since|by|until|before|after|from|during) (?:${MONTH}(?:,? ${YEAR})?|${YEAR})(?![\\w%]|,\\d| (?:people|cases|deaths))`,
+    // Match at the month/year itself so a longer date alternative above can win.
+    `(?<=\\b(?:in|since|by|until|before|after|from|during) )(?:${MONTH}(?:,? ${YEAR})?|${YEAR})(?![\\w%]|,\\d| (?:people|cases|deaths))`,
     `\\b(?:19|20)\\d0s\\b`,
     `\\b${YEAR}-\\d{1,2}(?:-\\d{1,2})?\\b`,
     '\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b'
