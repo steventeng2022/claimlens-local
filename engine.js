@@ -133,6 +133,7 @@
 
   function toMarkdown(report) {
     const lines = ['# ClaimLens report', ''];
+    if (report.isDemo) lines.push('This is an example. The sources are made up to show how a report works.', '');
     if (report.sourceUrl) lines.push(`Original post: ${report.sourceUrl}`, '');
     report.claims.forEach((claim, index) => {
       lines.push(`## ${index + 1}. ${claim.text}`, '', `Status: ${claimStatus(claim).label}`, '');
