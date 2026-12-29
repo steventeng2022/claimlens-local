@@ -8,6 +8,7 @@ const CASES = {
     yes: [
       'Memory improved by 40%', 'Prices doubled', 'It affects 2 million people', 'The plan cost $5',
       'The soldiers march 20 miles', 'They march 10,000 steps',
+      'The bank paid 20 people by March 20',
       'Three people died after the storm', 'A third of adults skip breakfast',
       'Sales fell by a third.', 'One-quarter of the sample responded',
       'One third voted no', 'Two-thirds of the survey participants agreed',
@@ -20,7 +21,8 @@ const CASES = {
       'One of the players scored', 'It was the second time', 'A third party joined the discussion',
       'She worked on the fifth floor', 'The committee appointed a third member',
       'It was the twenty-first time', 'She lives on the twenty-fourth floor', 'Someone walked alone',
-      'It passed in September 2024', 'It passed in Sept. 2024', 'The shop opened in the 1990s'
+      'It passed in September 2024', 'It passed in Sept. 2024', 'The shop opened in the 1990s',
+      'The bank is closed until March 20', 'Send the form by October 1, 2026', 'It rained from March 20 to April 5'
     ]
   },
   'vague-source': {
@@ -36,7 +38,9 @@ const CASES = {
       'The law starts on October 1', 'It opened in 2019', 'Published 2026-05-01', 'It ends 3 March 2027',
       'It starts on March 20', 'It starts on march 20', 'It ended on March 20,2026', 'It ends 20 March 2026',
       'The shop opened in March', 'It passed in September 2024', 'It passed in Sept. 2024',
-      'The shop opened in the 1990s'
+      'The shop opened in the 1990s',
+      'The bank is closed until March 20', 'Send the form by October 1, 2026', 'It rained from March 20 to April 5',
+      'The bank paid 20 people by March 20'
     ],
     no: ['It affects 2 million people', 'You may win a prize', 'The soldiers march 20 miles', 'They march 10,000 steps']
   },
