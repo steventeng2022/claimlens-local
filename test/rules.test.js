@@ -75,8 +75,16 @@ const CASES = {
     no: ['It opened in 2019', 'She bought new shoes']
   },
   sensational: {
-    yes: ["You won't believe what the park found", 'YOU WON’T BELIEVE how the garden changed', 'You will not believe this discovery', 'The shocking truth about the old bridge', 'Doctors hate this simple trick'],
-    no: ['A shocked witness described the fire', 'The doctor was shocked by the result', 'Doctors hate delayed paperwork', 'The truth emerged during the hearing', "I won't believe the rumor without evidence"]
+    yes: [
+      "You won't believe what the park found", 'YOU WON’T BELIEVE how the garden changed', 'You will not believe this discovery',
+      'The shocking truth about the old bridge', 'Doctors hate this simple trick',
+      'This one trick melts fat', 'SHOCKING footage shows the truth', 'You need to see this'
+    ],
+    no: [
+      'A shocked witness described the fire', 'The doctor was shocked by the result', 'Doctors hate delayed paperwork',
+      'The truth emerged during the hearing', "I won't believe the rumor without evidence",
+      'The magician learned one trick', 'The loss was a shock to the town', 'You need to see a doctor'
+    ]
   },
   pressure: {
     yes: ['Share this with your family', 'Read it before it gets deleted', "They don't want you to know", 'They don’t want you to know'],
