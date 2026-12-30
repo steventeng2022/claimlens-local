@@ -41,12 +41,15 @@ const CASES = {
       'Turmeric cures cancer', 'Phones cause headaches', 'Tea makes you live longer',
       'Coffee is linked to cancer', 'Screen time is associated with poor sleep', 'Smoking is tied to heart disease',
       'Delays ARE LINKED TO traffic', 'Rain was associated with lower turnout', 'Closures were tied to flooding',
-      'Noise may be linked to stress', 'Long commutes have been associated with fatigue'
+      'Noise may be linked to stress', 'Long commutes have been associated with fatigue',
+      'Coffee is strongly linked to cancer', 'Sleep is closely tied to memory',
+      'Headaches are often linked to stress', 'Diet is directly associated with health'
     ],
     no: [
       'The shop is in Paris', 'She works at the clinic',
       'The page linked to the report', 'She tied the boat to the dock', 'They associated the song with summer',
-      'This linked to the report', 'The bundle is tied together'
+      'This linked to the report', 'The bundle is tied together',
+      'Coffee is loosely linked to cancer', 'Coffee is not linked to cancer'
     ]
   },
   date: {

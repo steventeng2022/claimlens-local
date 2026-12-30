@@ -60,7 +60,7 @@
       patterns: [
         /\b(?:caus(?:es?|ed|ing)|leads? to|led to|results? in|resulted in|makes? (?:you|people|us|them)|prevent(?:s|ed)?|cure[sd]?|improve[sd]?|boost(?:s|ed)?|reduce[sd]?|increases|raises|lowers|triggers|kills|due to|because of|thanks to)\b/i,
         // Require a form of "be" so "the page linked to the report" stays unflagged.
-        /\b(?:is|are|was|were|be|been)\s+(?:(?:linked|tied)\s+to|associated\s+with)\b/i
+        /\b(?:is|are|was|were|be|been)\s+(?:(?:strongly|closely|often|directly)\s+)?(?:(?:linked|tied)\s+to|associated\s+with)\b/i
       ]
     },
     {
