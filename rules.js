@@ -62,6 +62,9 @@
       ask: 'Does the source show that one thing causes the other, or only that they happen together?',
       patterns: [
         /\b(?:caus(?:es?|ed|ing)|leads? to|led to|results? in|resulted in|makes? (?:you|people|us|them)|prevent(?:s|ed)?|cure[sd]?|improve[sd]?|boost(?:s|ed)?|reduce[sd]?|increases|raises|lowers|triggers|kills|due to|because of|thanks to)\b/i,
+        // "Kill" and "trigger" are also nouns ("pulled the trigger"), so they need a plural before them and
+        // an object after them.
+        /\b(?!(?:this|always|perhaps|besides|sometimes|towards|across|unless|whereas)\b)[a-z]{3,}s (?:(?:often|also|still|sometimes) )?(?:kill|trigger)\b(?= (?!(?:is|was|were|are|has|had|will|can|of|in|on|at|by|for|from|and|or|switch(?:es)?|warnings?|points?|fingers?|words?|time)\b)\w)/i,
         // Require a form of "be" so "the page linked to the report" stays unflagged.
         /\b(?:is|are|was|were|be|been)\s+(?:(?:strongly|closely|often|directly)\s+)?(?:(?:linked|tied)\s+to|associated\s+with)\b/i
       ]
