@@ -38,6 +38,9 @@
   const TITLE = /\b(?:Dr|Mr|Mrs|Ms|Prof|St|vs|Gen|Sen|Rep|Gov)\.$/;
   // After these, the sentence goes on only if the next word starts in lower case or is a number.
   const ABBREVIATION = /(?:\b(?:[A-Za-z]\.){2,}|\b(?:etc|approx|est|Inc|Ltd|Co|Corp|No|Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec)\.)$/;
+  // After a time such as "5 p.m.", a weekday or a date belongs to the same sentence.
+  const CLOCK = /\b[ap]\.m\.$/i;
+  const DAY = /^(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?\b|(?:January|February|March|April|May|June|July|August|September|October|November|December) \d|(?:Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec)\.$)/;
   // Keep initials at the start or after a name with the capitalized word that follows.
   const NAME_INITIAL = /(?:^|(?:\p{Lu}[\p{L}'’-]+|\p{Lu}\.)\s)\p{Lu}\.$/u;
 
@@ -69,6 +72,7 @@
         const carriesOn = TITLE.test(current) ||
           (/…["”’')\]]*$/.test(current) && /^\p{Ll}/u.test(piece)) ||
           (ABBREVIATION.test(current) && /^[a-z\d]/.test(piece)) ||
+          (CLOCK.test(current) && DAY.test(piece)) ||
           (NAME_INITIAL.test(current) && !LETTER_LABEL.test(current) && /^\p{Lu}/u.test(piece));
         if (current && !carriesOn) { sentences.push(current); current = ''; }
         current = current ? `${current} ${piece}` : piece;

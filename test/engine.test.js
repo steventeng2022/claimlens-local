@@ -17,6 +17,22 @@ test('a Unicode ellipsis ends a sentence unless followed by lowercase text', () 
   assert.deepEqual(extractClaims('Prices rose sharply… The bank acted quickly.').claims.map(claim => claim.text), ['Prices rose sharply', 'The bank acted quickly']);
 });
 
+test('keeps the day or date after a.m. and p.m. in the same sentence', () => {
+  for (const sentence of [
+    'The game starts at 5 p.m. Tuesday',
+    'The meeting is at 9 a.m. Monday in the town hall.',
+    'The shop opens at 9 a.m. Saturdays.',
+    'The vote is at 5 p.m. March 3.',
+    'The vote is at 5 P.M. Sept. 3 in the town hall.'
+  ]) {
+    assert.deepEqual(splitSentences(sentence), [sentence]);
+  }
+  assert.deepEqual(splitSentences('The shop closes at 5 p.m. Nobody came to the sale.'), ['The shop closes at 5 p.m.', 'Nobody came to the sale.']);
+  assert.deepEqual(splitSentences('The shop closes at 5 p.m. May we come earlier?'), ['The shop closes at 5 p.m.', 'May we come earlier?']);
+  assert.deepEqual(splitSentences('He moved to the U.S. Monday was his first day.'), ['He moved to the U.S.', 'Monday was his first day.']);
+  assert.deepEqual(extractClaims('The game starts at 5 p.m. Tuesday').claims.map(claim => claim.text), ['The game starts at 5 p.m. Tuesday']);
+});
+
 test('splits claims at emoji before a capital letter, keeping complete sequences together', () => {
   const first = 'The bridge closed today';
   const second = 'The road opened today';
