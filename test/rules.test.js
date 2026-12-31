@@ -98,6 +98,11 @@ const CASES = {
   },
   recency: {
     yes: [
+      'BREAKING: Mayor resigns',
+      'Breaking news: Mayor resigns',
+      'Breaking news from the capital',
+      'Breaking — Mayor resigns',
+      'She was breaking the record yesterday',
       'The latest rules are strict',
       'It was announced yesterday',
       'A new study was published',
@@ -121,6 +126,10 @@ const CASES = {
       'The event happened one year ago'
     ],
     no: [
+      'He is breaking the record',
+      'She was caught breaking the law',
+      'Breaking up is hard for teens',
+      'A record-breaking newspaper run',
       'It opened in 2019',
       'She bought new shoes',
       'The shop is closed on Mondays',
