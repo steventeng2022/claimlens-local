@@ -420,6 +420,70 @@ function saveEdit(app) {
   app.element('#editForm').listeners.submit({ preventDefault() {} });
 }
 
+const numbered = count => Array.from({ length: count }, (_, i) => `The town built library number ${i + 1}.`).join(' ');
+function openLongText(app, count) {
+  app.element('#claimInput').value = numbered(count);
+  app.element('#analyzeBtn').listeners.click();
+}
+function addMore(app, index) {
+  app.element('#moreList').listeners.click({ target: { closest: () => ({ dataset: { more: String(index) } }) } });
+}
+
+test('sentences left out of a long text are listed and can be added', () => {
+  const app = loadApp();
+  openLongText(app, 10);
+  const section = app.element('#moreSentences');
+  assert.equal(section.hidden, false);
+  assert.equal(app.element('#moreSentences summary').textContent, '2 more sentences');
+  assert.match(app.element('#moreList').innerHTML, /library number 9<.*library number 10</s);
+  assert.match(app.element('#reportNotes').innerHTML, /2 more sentences are not in the report/);
+
+  addMore(app, 0);
+  assert.equal(app.document.activeElement, app.element('#add-more-0'));
+  assert.match(app.element('#reportNotes').innerHTML, /1 more sentence is not in the report/);
+  const [saved] = JSON.parse(app.storage.get('claimlens-local-history'));
+  assert.equal(saved.claims.length, 9);
+  assert.deepEqual(saved.claims[8], extractOne('The town built library number 9.'));
+  assert.deepEqual(saved.more, ['The town built library number 10']);
+  assert.equal(saved.skipped, 1);
+
+  addMore(app, 0);
+  assert.equal(section.hidden, true);
+  assert.equal(app.document.activeElement, app.element('[data-claim="9"] h3'));
+  assert.doesNotMatch(app.element('#reportNotes').innerHTML, /long text/);
+});
+
+function extractOne(text) { return JSON.parse(JSON.stringify(ClaimLensEngine.extractClaims(text).claims[0])); }
+
+test('a very long text keeps 100 of the sentences left out and says so', () => {
+  const app = loadApp();
+  openLongText(app, 120);
+  assert.match(app.element('#reportNotes').innerHTML, /112 more sentences are not in the report.*Only the first 100/);
+  assert.equal(JSON.parse(app.storage.get('claimlens-local-history'))[0].more.length, 100);
+});
+
+test('sentences left out are shown as text and are not put in a report link', () => {
+  const app = loadApp();
+  openLongText(app, 8);
+  app.element('#claimInput').value = numbered(8) + ' The sign <img src=x> fell on Main Street.';
+  app.element('#analyzeBtn').listeners.click();
+  assert.doesNotMatch(app.element('#moreList').innerHTML + app.element('#claimsList').innerHTML, /<img/);
+  const report = app.evaluate('current');
+  assert.equal(report.more.length, 1);
+  assert.equal('more' in ClaimLensEngine.fromLinkData(ClaimLensEngine.toLinkData(report)), false);
+});
+
+test('a long report saved before the list existed still opens with the old advice', () => {
+  const app = loadApp();
+  openLongText(app, 10);
+  const key = 'claimlens-local-history';
+  const [{ more, ...old }] = JSON.parse(app.storage.get(key));
+  app.storage.set(key, JSON.stringify([{ ...old, id: 'old1' }]));
+  app.navigateToHash('#report=old1');
+  assert.equal(app.element('#moreSentences').hidden, true);
+  assert.match(app.element('#reportNotes').innerHTML, /2 more sentences are not in the report\. Paste it in parts/);
+});
+
 test('editing a claim refreshes the checks, search and saved report while keeping its sources', async () => {
   const app = loadApp();
   app.element('#claimInput').value = example;

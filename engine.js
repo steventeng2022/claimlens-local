@@ -5,6 +5,8 @@
   const { RULES, OPINION, HARD_SIGNS, NAVIGATION } = isNode ? require('./rules.js') : root.ClaimLensRules;
 
   const MAX_CLAIMS = 8;
+  // Sentences kept for the reader to add. More than this could fill the browser's storage.
+  const MAX_MORE = 100;
   // The longest report that fits in a link, in characters.
   const MAX_LINK_DATA = 30000;
   const MIN_WORDS = 3;
@@ -272,6 +274,11 @@
     return embedded.replace(/^\p{Ll}/u, letter => letter.toUpperCase());
   }
 
+  function newClaim(text) {
+    const flags = findFlags(text);
+    return { text, flags, opinion: isOpinion(text, flags), query: keywords(text), evidence: [] };
+  }
+
   function extractClaims(text) {
     const seen = new Set();
     const candidates = splitSentences(text)
@@ -285,19 +292,17 @@
         return true;
       })
       .map((sentence, order) => {
-        const flags = findFlags(sentence);
-        const weight = RULES.filter(rule => flags.includes(rule.id)).reduce((sum, rule) => sum + rule.weight, 0);
-        return { order, weight, text: sentence, flags, opinion: isOpinion(sentence, flags), query: keywords(sentence), evidence: [] };
+        const claim = newClaim(sentence);
+        const weight = RULES.filter(rule => claim.flags.includes(rule.id)).reduce((sum, rule) => sum + rule.weight, 0);
+        return { order, weight, ...claim };
       });
     // "Share this now!" is pressure, not a claim. Report it, but don't ask for evidence.
     const pressure = candidates.some(claim => claim.flags.includes('pressure'));
     const checkable = candidates.filter(claim => claim.flags.join() !== 'pressure');
-    const kept = [...checkable]
-      .sort((a, b) => b.weight - a.weight || a.order - b.order)
-      .slice(0, MAX_CLAIMS)
-      .sort((a, b) => a.order - b.order)
-      .map(({ order, weight, ...claim }) => claim);
-    return { claims: kept, skipped: checkable.length - kept.length, pressure };
+    const chosen = new Set([...checkable].sort((a, b) => b.weight - a.weight || a.order - b.order).slice(0, MAX_CLAIMS));
+    const kept = checkable.filter(claim => chosen.has(claim)).map(({ order, weight, ...claim }) => claim);
+    const more = checkable.filter(claim => !chosen.has(claim)).slice(0, MAX_MORE).map(claim => claim.text);
+    return { claims: kept, skipped: checkable.length - kept.length, more, pressure };
   }
 
   function claimStatus(claim) {
@@ -451,7 +456,7 @@
     };
   }
 
-  const api = { compareTexts, extractClaims, notEnglish, splitSentences, findMatches, findFlags, keywords, claimStatus, searchLinks, webAddress, toMarkdown, toLinkData, fromLinkData, RULES, RELATIONSHIPS, MAX_CLAIMS, MAX_LINK_DATA };
+  const api = { compareTexts, newClaim, extractClaims, notEnglish, splitSentences, findMatches, findFlags, keywords, claimStatus, searchLinks, webAddress, toMarkdown, toLinkData, fromLinkData, RULES, RELATIONSHIPS, MAX_CLAIMS, MAX_LINK_DATA };
   if (isNode) module.exports = api;
   else root.ClaimLensEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
