@@ -387,7 +387,71 @@
     } catch { return null; }
   }
 
-  const api = { extractClaims, notEnglish, splitSentences, findMatches, findFlags, keywords, claimStatus, searchLinks, webAddress, toMarkdown, toLinkData, fromLinkData, RULES, RELATIONSHIPS, MAX_CLAIMS, MAX_LINK_DATA };
+  // ---------- Comparing a post with its source ----------
+
+  const COMPARE_WORD = /\d[\d,]*(?:\.\d+)?%?|\p{L}[\p{L}\p{M}\p{N}]*(?:['’-][\p{L}\p{N}]+)*/gu;
+  const CAREFUL = /\b(?:in (?:mice|rats|animals|a (?:lab|laboratory|dish))|(?:more|further) (?:research|studies) (?:is|are) needed|up to|perhaps|possibly|probably|likely|some|suggest(?:s|ed)?|appears? to|seems? to|preliminary|(?:early|limited|small) (?:study|studies|trial|trials|group|sample|results|research|evidence))\b|\b(?:may|might|could)\b(?! \d)/g;
+  const SMALL_NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+
+  function compareWords(text) {
+    return [...text.matchAll(COMPARE_WORD)].map(({ 0: word, index }) => ({
+      start: index, end: index + word.length, key: word.toLowerCase().replaceAll('’', "'").replace(/,(?=\d)|,$/g, '')
+    }));
+  }
+
+  function numbersIn(text) {
+    return [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)(\s*%|\s+per ?cent\b)?/gi)].map(([, digits, percent]) =>
+      ({ shown: digits.replace(/,$/, '') + (percent ? '%' : ''), key: String(Number(digits.replaceAll(',', ''))) + (percent ? '%' : '') }));
+  }
+
+  // Describes how a post differs from its source: the words that are gone, new or moved, as places in the text,
+  // numbers only in the post, careful words that are gone, and new warning signs. It never says which one is right.
+  function compareTexts(original, post) {
+    const a = compareWords(original);
+    const b = compareWords(post);
+    // Longest common run of words, in order.
+    const width = b.length + 1;
+    const best = new Uint16Array((a.length + 1) * width);
+    for (let i = a.length - 1; i >= 0; i--) {
+      for (let j = b.length - 1; j >= 0; j--) {
+        best[i * width + j] = a[i].key === b[j].key ? best[(i + 1) * width + j + 1] + 1 : Math.max(best[(i + 1) * width + j], best[i * width + j + 1]);
+      }
+    }
+    const removed = [];
+    const added = [];
+    let i = 0;
+    let j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i].key === b[j].key) { i++; j++; }
+      else if (j === b.length || (i < a.length && best[(i + 1) * width + j] >= best[i * width + j + 1])) removed.push(a[i++]);
+      else added.push(b[j++]);
+    }
+    // Changed words next to each other become one place.
+    const places = (words, all) => {
+      const joined = [];
+      let last = -2;
+      for (const word of words) {
+        const at = all.indexOf(word, last < 0 ? 0 : last);
+        if (at === last + 1) joined.at(-1).end = word.end; else joined.push({ start: word.start, end: word.end });
+        last = at;
+      }
+      return joined;
+    };
+
+    const known = new Set([...numbersIn(original).map(number => number.key), ...a.map(word => SMALL_NUMBERS.indexOf(word.key)).filter(n => n >= 0).map(String)]);
+    const numbers = [...new Map(numbersIn(post).filter(number => !known.has(number.key)).map(number => [number.key, number.shown])).values()];
+    // The first word of a sentence is put in lower case, except "May", which is usually the month.
+    const careful = text => new Set((text.replace(/(^|[.!?…]["”’']?\s+|\n\s*)(?!May\b)(\p{Lu})/gu, (all, before, letter) => before + letter.toLowerCase()).match(CAREFUL) || []));
+    const still = careful(post);
+    const before = findFlags(original);
+    return {
+      removed: places(removed, a), added: places(added, b), numbers,
+      careful: [...careful(original)].filter(word => !still.has(word)),
+      signs: findFlags(post).filter(id => !before.includes(id))
+    };
+  }
+
+  const api = { compareTexts, extractClaims, notEnglish, splitSentences, findMatches, findFlags, keywords, claimStatus, searchLinks, webAddress, toMarkdown, toLinkData, fromLinkData, RULES, RELATIONSHIPS, MAX_CLAIMS, MAX_LINK_DATA };
   if (isNode) module.exports = api;
   else root.ClaimLensEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

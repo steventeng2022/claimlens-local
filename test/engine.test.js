@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { extractClaims, notEnglish, findMatches, findFlags, splitSentences, keywords, claimStatus, searchLinks, webAddress, toMarkdown, toLinkData, fromLinkData, MAX_CLAIMS, MAX_LINK_DATA } = require('../engine.js');
+const { compareTexts, extractClaims, notEnglish, findMatches, findFlags, splitSentences, keywords, claimStatus, searchLinks, webAddress, toMarkdown, toLinkData, fromLinkData, MAX_CLAIMS, MAX_LINK_DATA } = require('../engine.js');
 
 const claimWith = (...relationships) => ({ text: 'x', flags: [], evidence: relationships.map(relationship => ({ title: 't', relationship })) });
 
@@ -231,6 +231,29 @@ test('search words keep New in a name even after an ordinary new', () => {
 test('search words keep New at the start of a name', () => {
   assert.equal(keywords('New Zealand banned the drug'), 'New Zealand banned drug');
   assert.equal(keywords('New Delhi added bus routes'), 'New Delhi added bus');
+});
+
+test('comparing a post with its source finds changed words, new numbers, lost limits and new signs', () => {
+  const cut = (text, places) => places.map(({ start, end }) => text.slice(start, end));
+  const original = 'Some participants may have improved on one memory test in mice.';
+  const post = 'Participants improved on one memory test by 40%, experts say!';
+  const result = compareTexts(original, post);
+  assert.deepEqual(cut(original, result.removed), ['Some', 'may have', 'in mice']);
+  assert.deepEqual(cut(post, result.added), ['by 40%, experts say']);
+  assert.deepEqual(result.numbers, ['40%']);
+  assert.deepEqual(result.careful, ['some', 'may', 'in mice']);
+  assert.deepEqual(result.signs, findFlags(post).filter(id => !findFlags(original).includes(id)));
+  assert.ok(result.signs.includes('vague-source'));
+});
+
+test('comparing ignores case, number style and the month of May', () => {
+  const same = compareTexts('The town of 2,000 people grew by 5 percent.', 'the town of 2000 people grew by 5%');
+  assert.deepEqual(same.numbers, []);
+  assert.deepEqual(compareTexts('Two dogs ran.', '2 dogs ran.').numbers, []);
+  assert.deepEqual(compareTexts('The fair opened in May. May was warm.', 'The fair opened.').careful, []);
+  assert.deepEqual(compareTexts('A small study found it. A small dog ran.', 'It ran.').careful, ['small study']);
+  assert.deepEqual(compareTexts('Tea is hot.', 'TEA is hot!'), { removed: [], added: [], numbers: [], careful: [], signs: [] });
+  assert.deepEqual(compareTexts('Tea may help. It may not.', 'Tea may help.').careful, []);
 });
 
 test('search words still drop new when it describes a study', () => {

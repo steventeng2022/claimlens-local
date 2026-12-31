@@ -53,7 +53,7 @@ function loadApp({ writeFails = false, readFails = false, initialTheme = null, p
   }
   const document = {
     querySelector: element, getElementById: id => element('#' + id),
-    querySelectorAll: selector => selector === '.view' ? ['#home', '#report', '#history', '#about'].map(element) : [],
+    querySelectorAll: selector => selector === '.view' ? ['#home', '#report', '#compare', '#history', '#about'].map(element) : [],
     body: element('body')
   };
   element('#home').classList.add('active-view');
@@ -208,6 +208,38 @@ test('opening a report adds one history entry and hashchange opens the right pag
 
   app.navigateToHash('');
   assert.equal(app.element('#home').classList.contains('active-view'), true);
+});
+
+function compare(app, original, post) {
+  app.element('#originalText').value = original;
+  app.element('#postText').value = post;
+  app.element('#compareForm').listeners.submit({ preventDefault() {} });
+}
+
+test('the Compare page marks the differences and stores nothing', () => {
+  const app = loadApp({ initialHash: '#compare' });
+  assert.equal(app.element('#compare').classList.contains('active-view'), true);
+  compare(app, 'Tea may help some people <b>.', 'Tea helps everyone by 40% <img src=x>.');
+  const html = app.element('#compareOutput').innerHTML;
+  assert.match(html, /<del>may help some people &lt;b<\/del>/);
+  assert.match(html, /<ins>helps everyone by 40% &lt;img src=x<\/ins>/);
+  assert.match(html, /<li>40%<\/li>/);
+  assert.match(html, /<li>may<\/li><li>some<\/li>/);
+  assert.doesNotMatch(html, /<img|<b>/);
+  assert.equal(app.element('#compareResult').hidden, false);
+  assert.equal(app.document.activeElement, app.element('#compareResult h2'));
+  assert.equal(app.storage.size, 0);
+});
+
+test('comparing asks for a missing text and refuses one that is too long', () => {
+  const app = loadApp();
+  compare(app, 'Tea is hot.', ' ');
+  assert.equal(app.document.activeElement, app.element('#postText'));
+  assert.match(app.element('#toast').textContent, /both texts/);
+  compare(app, 'a'.repeat(5001), 'Tea is hot.');
+  assert.equal(app.document.activeElement, app.element('#originalText'));
+  assert.match(app.element('#toast').textContent, /5,000/);
+  assert.equal(app.element('#compareOutput').innerHTML, '');
 });
 
 test('missing report hash falls back to home and shows a clear message', () => {

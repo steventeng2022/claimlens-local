@@ -21,6 +21,7 @@ It is based on [ClaimLens](https://github.com/steventeng2022/claimlens), a Tradi
 - Sets each claim's status from the sources you add: supported, contradicted, sources disagree, missing context, out of date or no evidence yet.
 - Takes selected text from any page with a bookmark button. The **About** page has the link to drag to your bookmarks bar.
 - Copies the report as a link that opens the same report in another browser. The whole report is inside the link, so there is no server. A report from a link is marked as someone else's and saved only if you choose to.
+- Compares a post with its source on the **Compare** page: words that differ, numbers only in the post, careful words that are gone and new warning signs. It takes up to 5,000 characters for each text and saves nothing.
 - Copies the report as Markdown and keeps the last 12 reports in the browser.
 - Saves a selected claim as a local PNG, with its reader-added-source status (opinions are identified as not counted as a claim), up to three source names, an explicit no-verdict disclaimer, and an example marker where applicable. A matching text description can be copied or selected. Long text wraps; if a single image would be too large, the description is still available.
 

@@ -14,7 +14,7 @@
   <header class="topbar">
     <a class="brand" href="#home" aria-label="ClaimLens home"><span class="brand-mark">C</span><span>ClaimLens</span></a>
     <nav aria-label="Main">
-      <a class="active" aria-current="page" href="#home">Check a post</a><a href="#history">History</a><a href="#about">About</a>
+      <a class="active" aria-current="page" href="#home">Check a post</a><a href="#compare">Compare</a><a href="#history">History</a><a href="#about">About</a>
     </nav>
     <button class="icon-btn" id="themeBtn" aria-label="Switch between light and dark">◐</button>
   </header>
@@ -73,6 +73,23 @@
           <div class="mutation-arrow"><b>↓</b><span>Number added</span></div>
           <article class="alert"><small>Social post</small><p>"Science proves it <strong>improves memory by 40%</strong>."</p><span>No source for this number</span></article>
         </div>
+      </section>
+    </section>
+
+    <section id="compare" class="view simple-view">
+      <div class="simple-head"><h1>Compare a post with its source</h1></div>
+      <p class="compare-lede">Paste the original on one side and the post on the other to see which words, numbers and limits changed. ClaimLens shows the differences. It does not say which text is right.</p>
+      <form id="compareForm" novalidate>
+        <div class="compare-inputs">
+          <div><label class="field-label" for="originalText">Original text</label><textarea class="field" id="originalText" rows="8" placeholder="Some participants improved on one memory test."></textarea></div>
+          <div><label class="field-label" for="postText">Post</label><textarea class="field" id="postText" rows="8" placeholder="Science proves it improves memory by 40%."></textarea></div>
+        </div>
+        <button class="primary-btn" type="submit"><span>Compare</span><b>→</b></button>
+        <p class="privacy-note">Both texts stay in your browser and are not saved.</p>
+      </form>
+      <section id="compareResult" aria-labelledby="compareTitle" hidden>
+        <h2 id="compareTitle">What changed</h2>
+        <div id="compareOutput"></div>
       </section>
     </section>
 

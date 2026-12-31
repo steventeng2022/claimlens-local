@@ -8,6 +8,7 @@ const THEME_KEY = 'claimlens-local-theme';
 const HISTORY_LIMIT = 12;
 const LINK_TEXT_LIMIT = 20000;
 const LONG_LINK = 2000;
+const COMPARE_LIMIT = 5000;
 // A web page can't open a file on the computer, so links from a local copy go to the live site.
 const SITE = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : 'https://steventeng2022.github.io/claimlens-local/';
 
@@ -657,6 +658,46 @@ $('#reportNotes').addEventListener('click', event => {
   showToast('Report saved');
 });
 
+// ---------- Compare ----------
+
+function markedHTML(text, places, tag) {
+  let html = '';
+  let at = 0;
+  for (const { start, end } of places) {
+    html += `${escapeHTML(text.slice(at, start))}<${tag}>${escapeHTML(text.slice(start, end))}</${tag}>`;
+    at = end;
+  }
+  return html + escapeHTML(text.slice(at));
+}
+
+$('#compareForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const fields = [$('#originalText'), $('#postText')];
+  const texts = fields.map(field => field.value.trim());
+  const empty = fields.find((_, i) => !texts[i]);
+  if (empty) { showToast('Paste both texts first'); empty.focus(); return; }
+  const long = fields.find((_, i) => texts[i].length > COMPARE_LIMIT);
+  if (long) { showToast(`Each text can have up to ${COMPARE_LIMIT.toLocaleString('en')} characters. Paste a shorter part.`); long.focus(); return; }
+
+  const [original, post] = texts;
+  const result = ClaimLensEngine.compareTexts(original, post);
+  const list = (items, none) => items.length ? `<ul>${items.map(item => `<li>${item}</li>`).join('')}</ul>` : `<p>${none}</p>`;
+  const signs = RULES.filter(rule => result.signs.includes(rule.id)).map(rule => `<strong>${rule.label}</strong> ${rule.ask}`);
+  $('#compareOutput').innerHTML = `<div class="compare-texts">
+      <article><h3>Original</h3><p>${markedHTML(original, result.removed, 'del')}</p><small>${result.removed.length ? 'Crossed out: gone from the post, or moved' : 'Nothing is gone from the post'}</small></article>
+      <article><h3>Post</h3><p>${markedHTML(post, result.added, 'ins')}</p><small>${result.added.length ? 'Underlined: new in the post, or moved' : 'Nothing is new in the post'}</small></article>
+    </div>
+    <div class="compare-lists">
+      <section><h3>Numbers only in the post</h3>${list(result.numbers.map(escapeHTML), 'None found.')}</section>
+      <section><h3>Careful words that are gone</h3>${list(result.careful.map(escapeHTML), 'None found.')}</section>
+      <section><h3>New warning signs in the post</h3>${list(signs, 'None found.')}</section>
+    </div>`;
+  $('#compareResult').hidden = false;
+  const heading = $('#compareResult h2');
+  heading.tabIndex = -1;
+  heading.focus();
+});
+
 function sameHash(a, b) {
   const norm = value => (!value || value === '#home') ? '#home' : value;
   return norm(a) === norm(b);
@@ -735,7 +776,7 @@ function syncFromHash() {
     }
     return;
   }
-  if (['#history', '#about'].includes(hash)) {
+  if (['#compare', '#history', '#about'].includes(hash)) {
     route(hash.slice(1));
     return;
   }
