@@ -356,16 +356,25 @@ function renderReport() {
   if (current.isDemo) notes.push('This is an example. The sources are made up to show how a report works.');
   if (current.notEnglish) notes.push('This text does not look like English. The warning signs only work for English, so a claim without one may still need checking.');
   if (current.pressure) notes.push('This post pushes you to share it. Check it first.');
-  if (current.skipped) notes.push(`This is a long text, so ${current.skipped} more ${current.skipped === 1 ? 'sentence is' : 'sentences are'} not listed. Paste it in parts to see the rest.`);
+  const more = current.more || [];
+  if (current.skipped) {
+    notes.push(`This is a long text, so ${current.skipped} more ${current.skipped === 1 ? 'sentence is' : 'sentences are'} not in the report. ${more.length
+      ? `You can add ${more.length === 1 ? 'it' : 'them'} below the claims.${current.skipped > more.length ? ` Only the first ${more.length} are there, so paste the text in parts to see the rest.` : ''}`
+      : 'Paste it in parts to see the rest.'}`);
+  }
   $('#reportNotes').innerHTML = notes.map(note => `<div class="demo-flag">${note}</div>`).join('')
     + (current.sourceUrl ? `<div class="demo-flag">Original post: <a href="${escapeHTML(current.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(current.sourceUrl)}</a></div>` : '');
 
   $('#claimsList').innerHTML = claims.length ? claims.map(claimHTML).join('') : '<div class="empty">There are no claims left in this report.</div>';
+  $('#moreSentences').hidden = !more.length;
+  $('#moreSentences summary').textContent = `${more.length} more ${more.length === 1 ? 'sentence' : 'sentences'}`;
+  $('#moreList').innerHTML = more.map((text, i) => `<li><span id="more-${i}">${escapeHTML(text)}</span><button class="share-btn" type="button" id="add-more-${i}" data-more="${i}" aria-describedby="more-${i}">Add to report</button></li>`).join('');
   $('#mutationSection').style.display = current.isDemo ? 'block' : 'none';
 }
 
 function openReport(report, { push = true } = {}) {
   current = report;
+  $('#moreSentences').open = false;
   renderReport();
   if (push) pushHash('#report=' + report.id);
   route('report');
@@ -583,6 +592,25 @@ $('#claimsList').addEventListener('click', event => {
     restoreClaimFocus(target);
     if (saved) showToast('Claim removed');
   }
+});
+
+$('#moreList').addEventListener('click', event => {
+  const button = event.target.closest('[data-more]');
+  if (!button) return;
+  const index = Number(button.dataset.more);
+  const [text] = current.more.splice(index, 1);
+  current.claims.push(ClaimLensEngine.newClaim(text));
+  current.skipped--;
+  const saved = updateReport();
+  // Stay in the list, so the reader can add several in a row.
+  if (current.more.length) {
+    restoreClaimFocus($(`#add-more-${Math.min(index, current.more.length - 1)}`));
+  } else {
+    const heading = $(`[data-claim="${current.claims.length - 1}"] h3`);
+    heading.tabIndex = -1;
+    restoreClaimFocus(heading);
+  }
+  if (saved) showToast(`Added as claim ${current.claims.length}`);
 });
 
 $('#historyList').addEventListener('click', event => {
