@@ -8,6 +8,9 @@ test('splits sentences but keeps decimals, web addresses and quotes whole', () =
   assert.deepEqual(splitSentences('It rose 3.5 percent. See example.com for more!'), ['It rose 3.5 percent.', 'See example.com for more!']);
   assert.deepEqual(splitSentences('He said "prices will rise." People were surprised.'), ['He said "prices will rise."', 'People were surprised.']);
   assert.deepEqual(splitSentences('First line\nSecond line'), ['First line', 'Second line']);
+  for (const separator of ['\r', '\r\n', '\u2028', '\u2029']) {
+    assert.deepEqual(splitSentences('First line' + separator + 'Second line'), ['First line', 'Second line']);
+  }
 });
 
 test('a claim keeps its outer quote mark when the partner is inside, and loses both when all of it is quoted', () => {

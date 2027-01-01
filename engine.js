@@ -71,7 +71,7 @@
         return run.match(emoji).every(symbol => FLAG_OR_HEART.test(symbol)) ? run : '\n';
       });
     }
-    for (const line of text.split(/\r?\n/)) {
+    for (const line of text.split(/\r\n|[\r\n\u2028\u2029]/)) {
       let current = '';
       // A sentence ends at . ! ? or … followed by a space, so 3.5 and example.com stay whole.
       for (const piece of line.split(/(?<=[.!?…]["”’')\]]*)\s+/)) {
