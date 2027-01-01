@@ -39,6 +39,12 @@ To run the tests, use Node.js 20 or later:
 npm test
 ```
 
+The random text test uses seed `122` and 100 cases by default. A failure prints the seed, case number and a reduced input. To try a longer run with another seed, set `CLAIMLENS_SEED` and `CLAIMLENS_CASES` before running the test. For example, in a POSIX shell:
+
+```bash
+CLAIMLENS_SEED=859463 CLAIMLENS_CASES=2000 node --test test/random-text.test.js
+```
+
 ## How it works
 
 | File | Job |
