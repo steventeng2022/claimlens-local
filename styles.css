@@ -102,9 +102,12 @@ body.dark .toast{color:var(--paper)}
 .compare-texts del{color:var(--red);text-decoration:line-through}
 body.dark .compare-texts del{color:#ffb8ae}
 .compare-texts ins{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.compare-lists{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;font-size:14px}
+.compare-lists{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;font-size:14px}
 .compare-lists ul{margin:0;padding-left:18px}
 .compare-lists p{margin:0;color:var(--muted)}
+.compare-lists li p{color:inherit}
+.compare-lists li+li{margin-top:8px}
+.compare-lists mark{background:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:800px){.compare-inputs,.compare-texts,.compare-lists{grid-template-columns:1fr}.topbar nav a{padding:20px 6px}}
 #practiceRound{max-width:760px}
 #practiceRound h2,#practiceRound h3{scroll-margin-top:92px}

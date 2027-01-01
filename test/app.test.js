@@ -235,6 +235,15 @@ test('the Compare page marks the differences and stores nothing', () => {
   assert.equal(app.storage.size, 0);
 });
 
+test('the Compare page shows both sentences when a "not" is gone', () => {
+  const app = loadApp({ initialHash: '#compare' });
+  compare(app, 'Tea is hot. <b>Coffee does not cause cancer.', 'Tea is hot. <b>Coffee does cause cancer.');
+  const html = app.element('#compareOutput').innerHTML;
+  assert.match(html, /<strong>Original<\/strong> &lt;b&gt;Coffee does <mark>not<\/mark> cause cancer\.<\/p>/);
+  assert.match(html, /<strong>Post<\/strong> &lt;b&gt;Coffee does cause cancer\.<\/p>/);
+  assert.doesNotMatch(html, /<b>/);
+});
+
 test('comparing asks for a missing text and refuses one that is too long', () => {
   const app = loadApp();
   compare(app, 'Tea is hot.', ' ');

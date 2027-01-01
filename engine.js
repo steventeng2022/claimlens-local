@@ -486,8 +486,78 @@
       ({ shown: digits.replace(/,$/, '') + (percent ? '%' : ''), key: numberKey(digits) + (percent ? '%' : '') }));
   }
 
+  // A word that says "not", and the cases in which one of them doesn't.
+  const NEGATION = /^(?:not|no|never|without|nobody|none|nothing|neither|nor|cannot|unable|fail(?:s|ed|ing)?|(?:do|does|did|is|are|was|were|has|have|had|could|would|should|must|need|ca|wo)n'?t)$/;
+  const NOT_NEGATION = /^(?:not (?:only|just|merely) |no (?:doubt |wonder |[,\d]|$)|without (?:an? |any )?doubt |(?:fail(?:s|ed|ing)?|unable) (?!to ))/;
+  // These words say little about what a sentence is about.
+  const SMALL_WORDS = new Set(('a an the this these those there here it its he she they them their his her our your my we you i me us who which what when where how if then than as so too also just only even really ' +
+    'is are was were be been being am do does did done doing has have had having will would can could should shall may might must to in on at of for from by with about into over under after before during any some ever yet at all').split(' '));
+
+  // Lists the words of a sentence that carry its topic, and whether each one is negated: true, false, or null if that is unclear.
+  function readNegations(sentence) {
+    const tokens = [...sentence.matchAll(new RegExp(`${COMPARE_WORD.source}|[,;:()–—]`, 'gu'))]
+      .map(({ 0: shown, index }) => ({ start: index, end: index + shown.length, word: shown.toLowerCase().replaceAll('’', "'").replace(/'(?:s|re|ve|ll|d|m)$/, '') }));
+    const words = [];
+    const cues = [];
+    // What "no evidence that" says also counts for the words after "that".
+    let around = false;
+    let negated = false;
+    tokens.forEach(({ start, end, word }, i) => {
+      if (NEGATION.test(word) && !NOT_NEGATION.test(tokens.slice(i, i + 3).map(token => `${token.word} `).join(''))) {
+        negated = !around;
+        cues.push({ start, end, from: words.length });
+      } else if (/^(?:[;:()–—]|but|however|although|though|because|while|whereas)$/.test(word)) around = negated = false;
+      // In "does not cause cancer and lowers stress", only the reader can tell where the "not" ends.
+      else if (word === ',' || word === 'and') { if (negated !== around) negated = null; }
+      else if (word === 'that' || word === 'whether') around = negated ?? around;
+      else if (word !== 'or' && !SMALL_WORDS.has(word)) {
+        const stem = word.replace(/ies$/, 'y').replace(/(?<=.{3})(?:ing|ed|es|s|e)$/, '').replace(/(.)\1$/, '$1');
+        words.push({ stem, negated });
+      }
+    });
+    return { sentence, words, cues, stems: new Set(words.map(({ stem }) => stem)) };
+  }
+
+  // Whether something one sentence negates is there in the other sentence without the "not".
+  function losesNegation(one, other) {
+    return one.cues.some(({ from }, i) => {
+      for (const { stem, negated } of one.words.slice(from, one.cues[i + 1]?.from)) {
+        if (negated === null) return false;
+        const same = other.words.filter(word => word.stem === stem);
+        if (same.length) return same.every(word => word.negated === !negated);
+      }
+      return false;
+    });
+  }
+
+  // Pairs each sentence that has a "not" with the closest one in the other text, and lists the pairs where a "not" was lost or added.
+  function changedNegations(original, post) {
+    const [before, after] = [original, post].map(text => splitSentences(text).map(readNegations));
+    const closeness = (one, other) => {
+      const shared = [...one.stems].filter(stem => other.stems.has(stem)).length;
+      const score = 2 * shared / (one.stems.size + other.stems.size || 1);
+      return score >= 0.5 || (shared >= 3 && shared / Math.min(one.stems.size, other.stems.size) >= 0.6) ? score : 0;
+    };
+    const closest = (one, others) => {
+      const scores = others.map(other => closeness(one, other));
+      const best = Math.max(0, ...scores);
+      return best ? others.filter((_, i) => scores[i] === best) : [];
+    };
+    const pairs = [];
+    const add = (one, others, pair) => {
+      const close = one.cues.length ? closest(one, others) : [];
+      if (!close.length || !close.every(other => losesNegation(one, other))) return;
+      const [from, to] = pair(close[0]);
+      if (!pairs.some(known => known.from === from && known.to === to)) pairs.push({ from, to });
+    };
+    before.forEach(sentence => add(sentence, after, other => [sentence, other]));
+    after.forEach(sentence => add(sentence, before, other => [other, sentence]));
+    const side = ({ sentence, cues }) => ({ text: sentence, negations: cues.map(({ start, end }) => ({ start, end })) });
+    return pairs.map(({ from, to }) => ({ original: side(from), post: side(to) }));
+  }
+
   // Describes how a post differs from its source: the words that are gone, new or moved, as places in the text,
-  // numbers only in the post, careful words that are gone, and new warning signs. It never says which one is right.
+  // numbers only in the post, careful words that are gone, sentences that lost or gained a "not", and new warning signs. It never says which one is right.
   function compareTexts(original, post) {
     const a = compareWords(original);
     const b = compareWords(post);
@@ -529,6 +599,7 @@
     return {
       removed: places(removed, a), added: places(added, b), numbers,
       careful: [...careful(original)].filter(word => !still.has(word)),
+      negations: changedNegations(original, post),
       signs: findFlags(post).filter(id => !before.includes(id))
     };
   }
