@@ -256,6 +256,12 @@ test('comparing a post with its source finds changed words, new numbers, lost li
   assert.ok(result.signs.includes('vague-source'));
 });
 
+test('comparison keeps changes beyond floating point precision visible', () => {
+  assert.deepEqual(compareTexts('Code 9007199254740992', 'Code 9007199254740993').numbers, ['9007199254740993']);
+  assert.deepEqual(compareTexts('1.0000000000000001%', '1.0000000000000002%').numbers, ['1.0000000000000002%']);
+  assert.deepEqual(compareTexts('1,200.50 percent', '01200.500%').numbers, []);
+});
+
 test('comparing ignores case, number style and the month of May', () => {
   const same = compareTexts('The town of 2,000 people grew by 5 percent.', 'the town of 2000 people grew by 5%');
   assert.deepEqual(same.numbers, []);

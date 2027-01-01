@@ -474,9 +474,16 @@
     }));
   }
 
+  // Normalize the spelling without rounding long IDs or precise percentages.
+  function numberKey(digits) {
+    const [whole, fraction = ''] = digits.replaceAll(',', '').split('.');
+    const decimal = fraction.replace(/0+$/, '');
+    return whole.replace(/^0+(?=\d)/, '') + (decimal ? '.' + decimal : '');
+  }
+
   function numbersIn(text) {
     return [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)(\s*%|\s+per ?cent\b)?/gi)].map(([, digits, percent]) =>
-      ({ shown: digits.replace(/,$/, '') + (percent ? '%' : ''), key: String(Number(digits.replaceAll(',', ''))) + (percent ? '%' : '') }));
+      ({ shown: digits.replace(/,$/, '') + (percent ? '%' : ''), key: numberKey(digits) + (percent ? '%' : '') }));
   }
 
   // Describes how a post differs from its source: the words that are gone, new or moved, as places in the text,
