@@ -783,6 +783,8 @@ $('#compareForm').addEventListener('submit', event => {
   const [original, post] = texts;
   const result = ClaimLensEngine.compareTexts(original, post);
   const list = (items, none) => items.length ? `<ul>${items.map(item => `<li>${item}</li>`).join('')}</ul>` : `<p>${none}</p>`;
+  const sentence = ({ text, negations }) => markedHTML(text, negations, 'mark');
+  const negations = result.negations.map(pair => `<p><strong>Original</strong> ${sentence(pair.original)}</p><p><strong>Post</strong> ${sentence(pair.post)}</p>`);
   const signs = RULES.filter(rule => result.signs.includes(rule.id)).map(rule => `<strong>${rule.label}</strong> ${rule.ask}`);
   $('#compareOutput').innerHTML = `<div class="compare-texts">
       <article><h3>Original</h3><p>${markedHTML(original, result.removed, 'del')}</p><small>${result.removed.length ? 'Crossed out: gone from the post, or moved' : 'Nothing is gone from the post'}</small></article>
@@ -791,6 +793,7 @@ $('#compareForm').addEventListener('submit', event => {
     <div class="compare-lists">
       <section><h3>Numbers only in the post</h3>${list(result.numbers.map(escapeHTML), 'None found.')}</section>
       <section><h3>Careful words that are gone</h3>${list(result.careful.map(escapeHTML), 'None found.')}</section>
+      <section><h3>A “not” that is only on one side</h3>${list(negations, 'None found.')}</section>
       <section><h3>New warning signs in the post</h3>${list(signs, 'None found.')}</section>
     </div>`;
   $('#compareResult').hidden = false;

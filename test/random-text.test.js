@@ -29,7 +29,7 @@ function check(text) {
     ends.set(id, end);
   }
   assert.deepEqual(new Set(findFlags(text)), new Set(ends.keys()));
-  assert.deepEqual(compareTexts(text, text), { removed: [], added: [], numbers: [], careful: [], signs: [] });
+  assert.deepEqual(compareTexts(text, text), { removed: [], added: [], numbers: [], careful: [], negations: [], signs: [] });
 
   // Restoring a report folds whitespace. Use single-line fields for an exact round trip.
   const line = text.replace(/\s+/g, ' ').trim();

@@ -406,8 +406,50 @@ test('comparing ignores case, number style and the month of May', () => {
   assert.deepEqual(compareTexts('Two dogs ran.', '2 dogs ran.').numbers, []);
   assert.deepEqual(compareTexts('The fair opened in May. May was warm.', 'The fair opened.').careful, []);
   assert.deepEqual(compareTexts('A small study found it. A small dog ran.', 'It ran.').careful, ['small study']);
-  assert.deepEqual(compareTexts('Tea is hot.', 'TEA is hot!'), { removed: [], added: [], numbers: [], careful: [], signs: [] });
+  assert.deepEqual(compareTexts('Tea is hot.', 'TEA is hot!'), { removed: [], added: [], numbers: [], careful: [], negations: [], signs: [] });
   assert.deepEqual(compareTexts('Tea may help. It may not.', 'Tea may help.').careful, []);
+});
+
+const changedNots = (original, post) => compareTexts(original, post).negations.map(pair => [pair.original.text, pair.post.text]);
+
+test('comparing points out a "not" that was lost or added, with the sentence from both texts', () => {
+  const [pair] = compareTexts('Coffee does not cause cancer.', 'Coffee does cause cancer.').negations;
+  assert.deepEqual(pair, {
+    original: { text: 'Coffee does not cause cancer.', negations: [{ start: 12, end: 15 }] },
+    post: { text: 'Coffee does cause cancer.', negations: [] }
+  });
+  for (const [original, post] of [
+    ['Coffee does cause cancer.', 'Coffee does not cause cancer.'],
+    ['Coffee doesn’t cause cancer.', 'Coffee causes cancer!'],
+    ['There is no evidence that coffee causes cancer.', 'There is evidence that coffee causes cancer.'],
+    ['A 2020 study of 500 adults found no evidence that coffee causes cancer.', 'Coffee causes cancer.'],
+    ['Researchers failed to find a link to cancer.', 'Researchers found a link to cancer.'],
+    ['He never took the money.', 'He took the money.'],
+    ['The pill works without side effects.', 'The pill works with side effects.'],
+    ['There is no evidence that it does not work.', 'There is no evidence that it works.']
+  ]) assert.deepEqual(changedNots(original, post), [[original, post]]);
+});
+
+test('comparing sees a "not" that moved to another sentence', () => {
+  assert.deepEqual(changedNots('Coffee does not cause cancer. Tea causes stains.', 'Coffee causes cancer. Tea does not cause stains.'), [
+    ['Coffee does not cause cancer.', 'Coffee causes cancer.'],
+    ['Tea causes stains.', 'Tea does not cause stains.']
+  ]);
+});
+
+test('comparing stays quiet when the "not" is only worded differently', () => {
+  for (const [original, post] of [
+    ['Coffee does not cause cancer.', 'Coffee doesn\'t cause cancer.'],
+    ['Coffee does not cause cancer.', 'Cancer is not caused by coffee.'],
+    ['There is no evidence that coffee causes cancer.', 'There is not any evidence that coffee causes cancer.'],
+    ['Researchers failed to find a link.', 'Researchers did not find a link.'],
+    ['Coffee does not help or harm sleep.', 'Coffee neither helps nor harms sleep.'],
+    ['Coffee does not cause cancer and lowers stress.', 'Coffee lowers stress and does not cause cancer.'],
+    ['Tea may help. Tea may not help.', 'Tea may not help. Tea may help.'],
+    ['Not only does coffee help sleep, it lowers stress.', 'Coffee helps sleep and lowers stress.'],
+    ['No, coffee causes cancer.', 'Coffee causes cancer.'],
+    ['Coffee does not cause cancer.', 'The sky is blue.']
+  ]) assert.deepEqual(changedNots(original, post), [], `${original} / ${post}`);
 });
 
 test('search words still drop new when it describes a study', () => {
