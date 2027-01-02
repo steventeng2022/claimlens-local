@@ -15,6 +15,7 @@ It is based on [ClaimLens](https://github.com/steventeng2022/claimlens), a Tradi
 ## What it does
 
 - Splits text into up to eight claims and sets opinions aside. In a longer text you can see the sentences that were left out and add any of them.
+- Keeps short list items from `-`, `*`, `•` and numbered lists, joining verb phrases such as "cures asthma" with their list heading and marking them as joined so they are not mistaken for a single line in the post. Items that are already full sentences stand on their own, and menus or lists of names are not turned into claims.
 - Lets you edit a claim or split it in two. Put the cursor where the second claim starts and choose **Split at cursor**. Review both parts before saving. Existing sources stay with the first claim.
 - Flags warning signs, such as unnamed sources, absolute wording, cause-and-effect claims, sensational wording and appeals to common knowledge, each with a question to answer. The words that caused a sign are marked in the claim.
 - Suggests search words and links to Google Fact Check, Snopes, Full Fact, Google Scholar and Wikipedia.

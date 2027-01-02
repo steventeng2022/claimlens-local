@@ -73,8 +73,13 @@
     }
     for (const line of text.split(/\r\n|[\r\n\u2028\u2029]/)) {
       let current = '';
+      // A list number such as "1. " belongs to its item, not to a sentence of its own.
+      const number = line.match(/^\s*\d{1,3}[.)]\s+/);
+      const head = number ? number[0] : '';
+      const pieces = line.slice(head.length).split(/(?<=[.!?…]["”’')\]]*)\s+/);
+      if (head) pieces[0] = head + pieces[0];
       // A sentence ends at . ! ? or … followed by a space, so 3.5 and example.com stay whole.
-      for (const piece of line.split(/(?<=[.!?…]["”’')\]]*)\s+/)) {
+      for (const piece of pieces) {
         const carriesOn = TITLE.test(current) ||
           (/…["”’')\]]*$/.test(current) && /^\p{Ll}/u.test(piece)) ||
           (ABBREVIATION.test(current) && /^[a-z\d]/.test(piece)) ||
@@ -266,6 +271,31 @@
   const QUESTION_WORD = /^(?:who|whom|whose|what|where|when|why|how|whether|if)\b/i;
   const LIKELY_PREDICATE = /\s(?:is|are|was|were|has|have|had|will|would|can|could|does|do|did|cures?|skips?|causes?|prevents?|kills?|triggers?|boosts?|improves?|reduces?|makes?(?!\s+of\b)|[a-z]{3,}ed)\b/i;
 
+  const LIST_ITEM = /^\s*(?:[-*•]|\d{1,3}[.)])\s+/;
+  // Words that all start in upper case, such as "Alice Smith" or "Tomato Soup": a name or a
+  // title, not a sentence or a verb phrase.
+  const NAME_LIKE = /^(?:\p{Lu}[\p{L}'’-]*\s*)+$/u;
+  const CLAIM_VERB = /^(?:is|are|was|were|be|been|has|have|had|do|does|did|will|would|can|could|shall|should|may|might|must|cures?|prevents?|lowers?|raises?|reduces?|increases?|boosts?|causes?|kills?|triggers?|improves?|costs?|works?|helps?|fails?|leads?|makes?|shows?|finds?|says?|cuts?|stops?|starts?|ends?|keeps?|gives?|takes?|uses?|needs?|protects?|treats?|blocks?|relieves?|doubles?|halves?)$/i;
+  const PAST_VERB = /^[\p{Ll}]{2,}ed$/u;
+
+  function isPredicateWord(word) {
+    return CLAIM_VERB.test(word) || PAST_VERB.test(word);
+  }
+
+  // An item with a subject and a predicate makes sense alone, so it does not need its heading.
+  function isFullSentence(text) {
+    if (NAME_LIKE.test(text)) return false;
+    const words = wordsIn(text);
+    return words.length >= 2 && words.slice(1).some(isPredicateWord);
+  }
+
+  // A verb phrase such as "cures asthma" that a list heading can complete. Noun phrases such as
+  // "Tomato soup" or "Soups of the day" and participles such as "Grilled fish" do not start with one.
+  function isClaimFragment(text) {
+    const words = wordsIn(text);
+    return words.length >= 2 && words[1].toLowerCase() !== 'of' && CLAIM_VERB.test(words[0]);
+  }
+
   function claimFromSentence(sentence) {
     const cleaned = cleanClaim(sentence);
     if (!/\?["”’')\]]*$/.test(sentence)) return cleaned;
@@ -281,20 +311,49 @@
     return { text, flags, opinion: isOpinion(text, flags), query: keywords(text), evidence: [] };
   }
 
+  function listAwareCandidates(sentences) {
+    const candidates = [];
+    for (let i = 0; i < sentences.length; i++) {
+      const line = sentences[i];
+      // A label ending in ":" right before list items introduces the list. It is not itself a
+      // claim; fragments that need it borrow it, and `heading` records that they were joined.
+      if (!LIST_ITEM.test(line) && line.endsWith(':') && wordsIn(line).length > 0 && LIST_ITEM.test(sentences[i + 1] || '')) {
+        const heading = cleanClaim(line);
+        let j = i + 1;
+        for (; j < sentences.length && LIST_ITEM.test(sentences[j]); j++) {
+          const item = claimFromSentence(sentences[j].replace(LIST_ITEM, ''));
+          if (!item || NAVIGATION.test(item)) continue;
+          if (isFullSentence(item)) candidates.push({ text: item, short: true });
+          else if (isClaimFragment(item)) candidates.push({ text: `${heading} ${item}`, heading });
+        }
+        i = j - 1;
+        continue;
+      }
+      if (LIST_ITEM.test(line)) {
+        const item = claimFromSentence(line.replace(LIST_ITEM, ''));
+        if (!item || NAVIGATION.test(item)) continue;
+        const full = isFullSentence(item);
+        if (full || (wordsIn(item).length >= MIN_WORDS && !NAME_LIKE.test(item))) candidates.push({ text: item, short: full });
+        continue;
+      }
+      candidates.push({ text: claimFromSentence(line) });
+    }
+    return candidates;
+  }
+
   function extractClaims(text) {
     const seen = new Set();
-    const candidates = splitSentences(text)
-      .map(claimFromSentence)
-      .filter(sentence => !NAVIGATION.test(sentence))
-      .filter(sentence => {
-        if (wordsIn(sentence).length < MIN_WORDS) return false;
-        const key = sentence.replace(/[.!…]+$/, '').toLowerCase();
+    const candidates = listAwareCandidates(splitSentences(text))
+      .filter(entry => entry.text && !NAVIGATION.test(entry.text))
+      .filter(entry => {
+        if (!entry.short && wordsIn(entry.text).length < MIN_WORDS) return false;
+        const key = entry.text.replace(/[.!…]+$/, '').toLowerCase();
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       })
-      .map((sentence, order) => {
-        const claim = newClaim(sentence);
+      .map(({ text, heading }, order) => {
+        const claim = { ...newClaim(text), ...(heading ? { heading } : {}) };
         const weight = RULES.filter(rule => claim.flags.includes(rule.id)).reduce((sum, rule) => sum + rule.weight, 0);
         return { order, weight, ...claim };
       });
@@ -337,7 +396,9 @@
     if (report.isDemo) lines.push('This is an example. The sources are made up to show how a report works.', '');
     if (report.sourceUrl) lines.push(`Original post: ${report.sourceUrl}`, '');
     report.claims.forEach((claim, index) => {
-      lines.push(`## ${index + 1}. ${claim.text}`, '', `Status: ${claimStatus(claim).label}`, '');
+      lines.push(`## ${index + 1}. ${claim.text}`, '');
+      if (claim.heading) lines.push(`List heading and item joined (not written together in the post): “${claim.heading}”`, '');
+      lines.push(`Status: ${claimStatus(claim).label}`, '');
       for (const item of claim.evidence) {
         lines.push(`- [${RELATIONSHIPS[item.relationship]}] ${item.title}${item.url ? ` ${item.url}` : ''}`);
         if (item.excerpt) lines.push(`  ${item.excerpt}`);
@@ -352,7 +413,7 @@
   function toLinkData(report) {
     const data = {
       v: 1, date: report.date, sourceUrl: report.sourceUrl, isDemo: report.isDemo, notEnglish: report.notEnglish, pressure: report.pressure, skipped: report.skipped,
-      claims: report.claims.map(({ text, opinion, query, evidence }) => ({ text, opinion, query, evidence }))
+      claims: report.claims.map(({ text, heading, opinion, query, evidence }) => ({ text, ...(heading ? { heading } : {}), opinion, query, evidence }))
     };
     const bytes = new TextEncoder().encode(JSON.stringify(data));
     if (bytes.length > MAX_LINK_DATA) return '';
@@ -383,8 +444,9 @@
       skipped: Number.isSafeInteger(data.skipped) && data.skipped > 0 ? data.skipped : 0,
       claims: data.claims.map(claim => {
         const text = required(claim.text);
+        const heading = claim.heading === undefined ? '' : line(claim.heading);
         return {
-          text, flags: findFlags(text), opinion: claim.opinion === true, query: line(claim.query),
+          text, ...(heading ? { heading } : {}), flags: findFlags(text), opinion: claim.opinion === true, query: line(claim.query),
           evidence: claim.evidence.map(item => {
             if (!Object.hasOwn(RELATIONSHIPS, item.relationship)) throw new TypeError('Unknown relationship');
             return { title: required(item.title), url: webAddress(line(item.url)), relationship: item.relationship, excerpt: line(item.excerpt) };
