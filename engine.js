@@ -174,10 +174,31 @@
 
   const SEARCHES = new Map(RULES.map(rule => [rule, rule.patterns.map(pattern => new RegExp(pattern.source, pattern.flags + 'g'))]));
 
+  // Only fold compatibility forms of Latin letters. Keep other scripts and emoji intact.
+  function searchText(text, offsets) {
+    if (!/[^\x00-\x7f]/.test(text)) return text;
+    let result = '';
+    let index = 0;
+    for (const char of text) {
+      if (char !== '\u00ad' && char !== '\u200b') {
+        const folded = /\p{L}/u.test(char) ? char.normalize('NFKC') : char;
+        const part = /^[A-Za-z]+$/.test(folded) ? folded : char;
+        // Regex indexes and slice both count UTF-16 code units.
+        if (offsets) {
+          for (let i = 0; i < part.length; i++) offsets.push({ start: index, end: index + char.length });
+        }
+        result += part;
+      }
+      index += char.length;
+    }
+    return result;
+  }
+
   // Each part of the text that caused a warning sign: [{ id, start, end }], in the order of the text.
   // Matches of the same sign that overlap or touch become one.
   function findMatches(text) {
-    const plain = text.replace(/[‘’]/g, "'");
+    const offsets = [];
+    const plain = searchText(text, offsets).replace(/[‘’]/g, "'");
     const found = [];
     for (const [rule, patterns] of SEARCHES) {
       // Ignored text becomes one space, so remember where each part of the rest came from.
@@ -193,11 +214,12 @@
       keep(plain.length);
       const original = index => {
         const part = parts.findLast(item => item.at <= index);
-        return part.from + index - part.at;
+        const at = part.from + index - part.at;
+        return offsets[at] ?? { start: at, end: at + 1 };
       };
 
       const matches = patterns.flatMap(pattern => [...target.matchAll(pattern)])
-        .map(match => ({ id: rule.id, start: original(match.index), end: original(match.index + match[0].length - 1) + 1 }))
+        .map(match => ({ id: rule.id, start: original(match.index).start, end: original(match.index + match[0].length - 1).end }))
         .sort((a, b) => a.start - b.start);
       for (const match of matches) {
         const last = found.at(-1);
@@ -229,7 +251,7 @@
   const NOT_SEARCH_WORDS = new Set(['a.m', 'p.m', 'e.g', 'i.e']);
 
   function keywords(text) {
-    const words = wordsIn(text);
+    const words = wordsIn(searchText(text));
     const topic = new Map();
     for (const [i, word] of words.entries()) {
       const key = word.toLowerCase();

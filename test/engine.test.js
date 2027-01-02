@@ -757,3 +757,23 @@ test('quote attribution survives links, backups and Markdown without changing th
   assert.deepEqual(fromBackup(bytesOf(toBackup([report]))), [report]);
   assert.match(toMarkdown(linked), /Quoted statement: Mira/);
 });
+
+test('warning signs and search words see through styled letters and invisible breaks', () => {
+  for (const word of ['𝗰𝘂𝗿𝗲𝘀', 'cu\u200Bres', 'cu\u00ADres', '𝗰u\u200B𝗿e\u00ADs', 'ｃｕｒｅｓ']) {
+    const text = 'This fruit ' + word + ' cancer';
+    assert.deepEqual(findMatches(text), [{ id: 'cause', start: 11, end: 11 + word.length }]);
+    assert.equal(keywords(text), 'fruit cures cancer');
+    assert.equal(extractClaims(text).claims[0].text, text);
+  }
+});
+
+test('offsets stay in the original string after expansions, invisible breaks and emoji', () => {
+  const text = '👩‍🔬 A ﬂower\u200B 𝗰𝘂𝗿𝗲𝘀 pain and cures fever';
+  assert.deepEqual(findMatches(text).map(({ start, end }) => text.slice(start, end)), ['𝗰𝘂𝗿𝗲𝘀', 'cures']);
+  assert.equal(keywords('Ирина Ελένη ﬂower'), 'Ирина Ελένη flower');
+});
+
+test('symbols do not add letters to search words', () => {
+  assert.equal(keywords('Ozempic™ cures back pain'), 'Ozempic cures back pain');
+  assert.equal(keywords('Report № shows results'), keywords('Report shows results'));
+});
