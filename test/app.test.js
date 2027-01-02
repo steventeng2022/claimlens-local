@@ -521,6 +521,34 @@ function saveEdit(app) {
   app.element('#editForm').listeners.submit({ preventDefault() {} });
 }
 
+test('a joined list claim says it was joined on the card and image text, until edited', () => {
+  const app = loadApp();
+  app.element('#claimInput').value = 'The new drug:\n- cures asthma\n- prevents cancer';
+  app.element('#analyzeBtn').listeners.click();
+
+  assert.match(app.element('#claimsList').innerHTML,
+    /class="list-join-note">List heading and item joined \(not written together in the post\): “The new drug:”<\/p>/);
+  assert.match(app.evaluate('imageDescription(current.claims[0], current.isDemo)'), /List heading joined with item: The new drug:/);
+  const [saved] = JSON.parse(app.storage.get('claimlens-local-history'));
+  assert.equal(saved.claims[0].heading, 'The new drug:');
+
+  openEditor(app);
+  app.element('#firstClaim').value = 'The new drug cures asthma';
+  saveEdit(app);
+  assert.equal(app.element('#claimsList').innerHTML.match(/list-join-note/g).length, 1);
+  const [edited] = JSON.parse(app.storage.get('claimlens-local-history'));
+  assert.equal('heading' in edited.claims[0], false);
+  assert.equal(edited.claims[1].heading, 'The new drug:');
+  assert.equal('heading' in edited.claims[0], false);
+});
+
+test('standalone list sentences do not get a joined-heading note', () => {
+  const app = loadApp();
+  app.element('#claimInput').value = 'Three things changed:\n1. Fares doubled\n2. Buses stopped\n3. The station closed';
+  app.element('#analyzeBtn').listeners.click();
+  assert.doesNotMatch(app.element('#claimsList').innerHTML, /list-join-note/);
+});
+
 const numbered = count => Array.from({ length: count }, (_, i) => `The town built library number ${i + 1}.`).join(' ');
 function openLongText(app, count) {
   app.element('#claimInput').value = numbered(count);

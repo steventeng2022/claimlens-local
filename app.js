@@ -53,6 +53,7 @@ function imageCardSections(claim, isDemo) {
   if (isDemo) sections.push({ role: 'example', text: 'EXAMPLE REPORT — original example sources are made up.' });
   sections.push(
     { role: 'claim', text: `Claim: ${claim.text}` },
+    ...(claim.heading ? [{ role: 'source', text: `List heading joined with item: ${claim.heading}` }] : []),
     { role: 'status', text: status === 'OPINION' ? 'Status: Opinion (not counted as a claim)' : `Status from reader-added sources: ${label}` },
     { role: 'sources', text: names.length ? `Source names (${names.length} of ${claim.evidence.length} shown):` : 'Source names: none added.' }
   );
@@ -341,6 +342,7 @@ function claimHTML(claim, index) {
   return `<article class="claim-card" data-claim="${index}">
     <div class="claim-top"><span class="claim-num">Claim ${index + 1}</span><h3>${claimTextHTML(claim)}</h3><span class="status ${tone}">${escapeHTML(label)}</span></div>
     <div class="claim-body">
+      ${claim.heading ? `<p class="list-join-note">List heading and item joined (not written together in the post): “${escapeHTML(claim.heading)}”</p>` : ''}
       ${attribution}
       ${!claim.opinion ? toolsHTML(claim, index) : ''}
       ${showEvidence ? `<div class="evidence-label">Sources (${claim.evidence.length})</div>
@@ -559,8 +561,9 @@ $('#editForm').addEventListener('submit', event => {
     const text = field.value.replace(/\s+/g, ' ').trim();
     // Preserve custom search words if the reader hasn't changed the text.
     if (i === 0 && text === original.text) return original;
-    const base = i === 0 ? { ...original } : { evidence: [], opinion: false };
-    // Edited text may no longer be a quote from the original speaker.
+    const base = { ...(i === 0 ? original : { evidence: [], opinion: false }) };
+    // Edited text is no longer a joined list item or a quote from the original speaker.
+    delete base.heading;
     delete base.quoted;
     delete base.speaker;
     return { ...base, text, flags: ClaimLensEngine.findFlags(text), query: ClaimLensEngine.keywords(text) };

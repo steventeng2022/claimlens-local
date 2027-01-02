@@ -218,6 +218,88 @@ test('skips questions, repeats and very short pieces', () => {
   assert.deepEqual(claims.map(claim => claim.text), ['The Earth is flat']);
 });
 
+test('list items keep their subject from a heading and full sentences stand alone', () => {
+  const texts = input => extractClaims(input).claims.map(claim => claim.text);
+
+  assert.deepEqual(texts('The new drug:\n- cures asthma\n- prevents cancer\n- lowers blood pressure'),
+    ['The new drug: cures asthma', 'The new drug: prevents cancer', 'The new drug: lowers blood pressure']);
+  assert.deepEqual(texts('Three things changed:\n1. Fares doubled\n2. Buses stopped\n3. The station closed'),
+    ['Fares doubled', 'Buses stopped', 'The station closed']);
+
+  for (const marker of ['-', '*', '•']) {
+    assert.deepEqual(texts(`The new drug:\n${marker} cures asthma\n${marker} prevents cancer\n${marker} lowers blood pressure`),
+      ['The new drug: cures asthma', 'The new drug: prevents cancer', 'The new drug: lowers blood pressure'], marker);
+  }
+  assert.deepEqual(texts('The new drug:\n1) cures asthma\n2) prevents cancer\n3) lowers blood pressure'),
+    ['The new drug: cures asthma', 'The new drug: prevents cancer', 'The new drug: lowers blood pressure']);
+
+  for (const text of [
+    'The new drug:\n- The new drug cures asthma.\n- Doctors tested it in trials.',
+    'Three things changed:\n1. Fares doubled\n2. Buses stopped'
+  ]) {
+    const { claims } = extractClaims(text);
+    assert.ok(claims.every(claim => !('heading' in claim)), text);
+  }
+
+  assert.deepEqual(texts('- Fares doubled\n- Buses stopped'), ['Fares doubled', 'Buses stopped']);
+  assert.deepEqual(texts('- cures asthma\n- Tomato soup'), []);
+
+  for (const nonClaimList of [
+    'Menu:\n- Tomato soup\n- Garden salad\n- Grilled fish',
+    'Our speakers tonight:\n- Alice Smith\n- Bob Jones\n- Carol White',
+    '- Alice Smith\n- Bob Jones\n- Alexander Graham Bell'
+  ]) assert.deepEqual(extractClaims(nonClaimList).claims, [], nonClaimList);
+
+  for (const longMenuList of [
+    'Menu:\n- Tomato soup\n- Soups of the day',
+    'Our seasonal dinner menu:\n- Roasted squash soup\n- Garden salad with herbs'
+  ]) {
+    const { claims } = extractClaims(longMenuList);
+    assert.ok(claims.length > 0, longMenuList);
+    assert.ok(claims.every(claim => !('heading' in claim)), longMenuList);
+  }
+  assert.deepEqual(texts('Menu:\n- Tomato soup\n- Soups of the day'), ['Soups of the day']);
+  assert.deepEqual(texts('Our seasonal dinner menu:\n- Roasted squash soup\n- Garden salad with herbs'),
+    ['Roasted squash soup', 'Garden salad with herbs']);
+});
+
+test('long list items under a heading stay listed even when their verb is not recognized', () => {
+  const { claims } = extractClaims('Facts about vaccines:\n- Vaccines contain tiny microchips\n- Most doctors own pharmacy shares');
+  assert.deepEqual(claims.map(claim => claim.text), ['Vaccines contain tiny microchips', 'Most doctors own pharmacy shares']);
+  assert.ok(claims.every(claim => !('heading' in claim)));
+});
+
+test('capitalized and headline-style list claims are kept while short names stay skipped', () => {
+  const texts = input => extractClaims(input).claims.map(claim => claim.text);
+  assert.deepEqual(texts('- VACCINES CAUSE AUTISM'), ['VACCINES CAUSE AUTISM']);
+  assert.deepEqual(texts('- Mayor Bans Cars Downtown'), ['Mayor Bans Cars Downtown']);
+  for (const list of [
+    '- VACCINES CAUSE AUTISM\n- Mayor Bans Cars Downtown',
+    'Claims:\n- VACCINES CAUSE AUTISM\n- Mayor Bans Cars Downtown'
+  ]) {
+    const { claims } = extractClaims(list);
+    assert.deepEqual(claims.map(claim => claim.text), ['VACCINES CAUSE AUTISM', 'Mayor Bans Cars Downtown']);
+    assert.ok(claims.every(claim => !('heading' in claim)));
+  }
+  assert.deepEqual(texts('Our speakers tonight:\n- Alice Smith\n- Alexander Graham Bell'), []);
+});
+
+test('long all-caps list items with a comma or digit do not stall name matching', { timeout: 5000 }, () => {
+  const texts = input => extractClaims(input).claims.map(claim => claim.text);
+  const start = Date.now();
+  assert.deepEqual(texts('- THE GOVERNMENT IS HIDING THE TRUTH ABOUT VACCINES, DOCTORS SAY'),
+    ['THE GOVERNMENT IS HIDING THE TRUTH ABOUT VACCINES, DOCTORS SAY']);
+  assert.deepEqual(texts(`- ${'A'.repeat(40)}!`), []);
+  assert.deepEqual(texts(`- ${'B'.repeat(40)}, 123`), []);
+  assert.ok(Date.now() - start < 1000);
+});
+
+test('CRLF list lines with • bullets and a non-ASCII heading keep their characters', () => {
+  const { claims } = extractClaims('Café trial’s outcome:\r\n• cures fatigue\r\n• lowers blood pressure\r\n');
+  assert.deepEqual(claims.map(claim => claim.text), ['Café trial’s outcome: cures fatigue', 'Café trial’s outcome: lowers blood pressure']);
+  assert.ok(claims.every(claim => claim.heading === 'Café trial’s outcome:' && !/[\r\n]/.test(claim.text)));
+});
+
 test('unwraps embedded claims in familiar question openers', () => {
   for (const [question, statement] of [
     ['Did you know that coffee cures cancer?', 'Coffee cures cancer'],
@@ -612,6 +694,18 @@ test('an example stays an example through a link', () => {
   assert.match(toMarkdown(report), /The sources are made up/);
 });
 
+test('a joined list claim keeps its heading through links, backups and Markdown', () => {
+  const { claims } = extractClaims('The new drug:\n- cures asthma\n- prevents cancer');
+  const linked = fromLinkData(toLinkData(linkReport({ claims })));
+  assert.deepEqual(linked.claims.map(claim => [claim.text, claim.heading]),
+    [['The new drug: cures asthma', 'The new drug:'], ['The new drug: prevents cancer', 'The new drug:']]);
+
+  const saved = { id: 'list1', title: 'List', ...linkReport({ claims }) };
+  const [restored] = fromBackup(new TextEncoder().encode(toBackup([saved])));
+  assert.equal(restored.claims[0].heading, 'The new drug:');
+  assert.match(toMarkdown(linked), /List heading and item joined \(not written together in the post\): “The new drug:”/);
+});
+
 test("someone else's report says so when it is copied again", () => {
   const report = fromLinkData(toLinkData(linkReport()));
   assert.doesNotMatch(toMarkdown(report), /someone else/i);
@@ -649,6 +743,7 @@ test('a damaged link or one with the wrong shape gives null', () => {
     null: pack('null'), number: pack('1'), 'newer version': pack(linkReport({ v: 2 })), 'no claims': pack(linkReport({ claims: [] })), 'claims as text': pack(linkReport({ claims: 'abc' })),
     'null claim': pack(linkReport({ claims: [null] })), 'no text': pack(linkReport({}, {}, { text: '  ' })), 'text as a list': pack(linkReport({}, {}, { text: ['a'] })),
     'no evidence list': pack(linkReport({}, {}, { evidence: undefined })), 'no source name': pack(linkReport({}, { title: '' })), 'key point as an object': pack(linkReport({}, { excerpt: {} })),
+    'heading as a list': pack(linkReport({}, {}, { heading: ['The new drug:'] })),
     relationship: pack(linkReport({}, { relationship: 'proves' })), 'inherited relationship': pack(linkReport({}, { relationship: 'toString' })), date: pack(linkReport({ date: 'yesterday' }))
   };
   for (const [name, packed] of Object.entries(bad)) assert.equal(fromLinkData(packed), null, name);
