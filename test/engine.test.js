@@ -216,6 +216,31 @@ test('long list items under a heading stay listed even when their verb is not re
   assert.ok(claims.every(claim => !('heading' in claim)));
 });
 
+test('capitalized and headline-style list claims are kept while short names stay skipped', () => {
+  const texts = input => extractClaims(input).claims.map(claim => claim.text);
+  assert.deepEqual(texts('- VACCINES CAUSE AUTISM'), ['VACCINES CAUSE AUTISM']);
+  assert.deepEqual(texts('- Mayor Bans Cars Downtown'), ['Mayor Bans Cars Downtown']);
+  for (const list of [
+    '- VACCINES CAUSE AUTISM\n- Mayor Bans Cars Downtown',
+    'Claims:\n- VACCINES CAUSE AUTISM\n- Mayor Bans Cars Downtown'
+  ]) {
+    const { claims } = extractClaims(list);
+    assert.deepEqual(claims.map(claim => claim.text), ['VACCINES CAUSE AUTISM', 'Mayor Bans Cars Downtown']);
+    assert.ok(claims.every(claim => !('heading' in claim)));
+  }
+  assert.deepEqual(texts('Our speakers tonight:\n- Alice Smith\n- Alexander Graham Bell'), []);
+});
+
+test('long all-caps list items with a comma or digit do not stall name matching', { timeout: 5000 }, () => {
+  const texts = input => extractClaims(input).claims.map(claim => claim.text);
+  const start = Date.now();
+  assert.deepEqual(texts('- THE GOVERNMENT IS HIDING THE TRUTH ABOUT VACCINES, DOCTORS SAY'),
+    ['THE GOVERNMENT IS HIDING THE TRUTH ABOUT VACCINES, DOCTORS SAY']);
+  assert.deepEqual(texts(`- ${'A'.repeat(40)}!`), []);
+  assert.deepEqual(texts(`- ${'B'.repeat(40)}, 123`), []);
+  assert.ok(Date.now() - start < 1000);
+});
+
 test('CRLF list lines with • bullets and a non-ASCII heading keep their characters', () => {
   const { claims } = extractClaims('Café trial’s outcome:\r\n• cures fatigue\r\n• lowers blood pressure\r\n');
   assert.deepEqual(claims.map(claim => claim.text), ['Café trial’s outcome: cures fatigue', 'Café trial’s outcome: lowers blood pressure']);

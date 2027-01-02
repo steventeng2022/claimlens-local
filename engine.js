@@ -281,7 +281,7 @@
   const LIST_ITEM = /^\s*(?:[-*•]|\d{1,3}[.)])\s+/;
   // Words that all start in upper case, such as "Alice Smith" or "Tomato Soup": a name or a
   // title, not a sentence or a verb phrase.
-  const NAME_LIKE = /^(?:\p{Lu}[\p{L}'’-]*\s*)+$/u;
+  const NAME_LIKE = /^\p{Lu}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*)*$/u;
   const CLAIM_VERB = /^(?:is|are|was|were|be|been|has|have|had|do|does|did|will|would|can|could|shall|should|may|might|must|cures?|prevents?|lowers?|raises?|reduces?|increases?|boosts?|causes?|kills?|triggers?|improves?|costs?|works?|helps?|fails?|leads?|makes?|shows?|finds?|says?|cuts?|stops?|starts?|ends?|keeps?|gives?|takes?|uses?|needs?|protects?|treats?|blocks?|relieves?|doubles?|halves?)$/i;
   const PAST_VERB = /^[\p{Ll}]{2,}ed$/u;
 
@@ -289,9 +289,17 @@
     return CLAIM_VERB.test(word) || PAST_VERB.test(word);
   }
 
+  // Short capitalized entries such as "Alice Smith" or "Alexander Graham Bell" are names.
+  // A word from CLAIM_VERB or four or more words means the item is kept rather than skipped.
+  function isNameItem(text) {
+    if (!NAME_LIKE.test(text)) return false;
+    const words = wordsIn(text);
+    return words.length < 4 && !words.some(word => CLAIM_VERB.test(word));
+  }
+
   // An item with a subject and a predicate makes sense alone, so it does not need its heading.
   function isFullSentence(text) {
-    if (NAME_LIKE.test(text)) return false;
+    if (isNameItem(text)) return false;
     const words = wordsIn(text);
     return words.length >= 2 && words.slice(1).some(isPredicateWord);
   }
@@ -427,7 +435,7 @@
           else if (isClaimFragment(item)) push(entries[j], `${heading} ${item}`, { heading });
           // Long items are kept on their own unless clearly a name: losing a claim is worse
           // than listing an unfamiliar dish such as "Garden salad with herbs".
-          else if (wordsIn(item).length >= MIN_WORDS && !NAME_LIKE.test(item)) push(entries[j], item, {});
+          else if (wordsIn(item).length >= MIN_WORDS && !isNameItem(item)) push(entries[j], item, {});
         }
         i = j - 1;
         continue;
@@ -436,7 +444,7 @@
         const item = claimFromSentence(line.replace(LIST_ITEM, ''));
         if (!item || NAVIGATION.test(item)) continue;
         const full = isFullSentence(item);
-        if (full || (wordsIn(item).length >= MIN_WORDS && !NAME_LIKE.test(item))) push(entries[i], item, { short: full });
+        if (full || (wordsIn(item).length >= MIN_WORDS && !isNameItem(item))) push(entries[i], item, { short: full });
         continue;
       }
       push(entries[i], claimFromSentence(line), {});
