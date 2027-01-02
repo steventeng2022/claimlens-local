@@ -18,7 +18,7 @@ It is based on [ClaimLens](https://github.com/steventeng2022/claimlens), a Tradi
 - For multi-sentence double quotes, shows a separate speaker label when a simple “said” attribution is present. Who said something and whether it is true are separate questions.
 - Lets you edit a claim or split it in two. Put the cursor where the second claim starts and choose **Split at cursor**. Review both parts before saving. Existing sources stay with the first claim. Editing the text clears its previous quote attribution.
 - Flags warning signs, such as unnamed sources, absolute wording, cause-and-effect claims, sensational wording and appeals to common knowledge, each with a question to answer. The words that caused a sign are marked in the claim.
-- Suggests search words and links to Google Fact Check, Snopes, Full Fact, Google Scholar and Wikipedia.
+- Suggests search words and links to Google Fact Check, Snopes, Full Fact, Google Scholar and Wikipedia. For a reported claim, it looks past phrases like “said that” when enough topic words follow. Check the suggestion if the speaker or location matters.
 - Sets each claim's status from the sources you add: supported, contradicted, sources disagree, missing context, out of date or no evidence yet.
 - Takes selected text from any page with a bookmark button. The **About** page has the link to drag to your bookmarks bar.
 - Copies the report as a link that opens the same report in another browser. The whole report is inside the link, so there is no server. A report from a link is marked as someone else's and saved only if you choose to.
@@ -39,6 +39,8 @@ To run the tests, use Node.js 20 or later:
 ```bash
 npm test
 ```
+
+Run `node bench/keywords.js` to compare search suggestions with the previous results on 48 synthetic sentences. The script measures overlap with suggested terms using word F1, ignoring case and order, and lists any sentences that scored lower. This checks word choice only. It does not measure search results or factual accuracy.
 
 The random text test uses seed `122` and 100 cases by default. A failure prints the seed, case number and a reduced input. To try a longer run with another seed, set `CLAIMLENS_SEED` and `CLAIMLENS_CASES` before running the test. For example, in a POSIX shell:
 
