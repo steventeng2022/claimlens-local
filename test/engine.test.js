@@ -4,6 +4,41 @@ const { compareTexts, extractClaims, notEnglish, findMatches, findFlags, splitSe
 
 const claimWith = (...relationships) => ({ text: 'x', flags: [], evidence: relationships.map(relationship => ({ title: 't', relationship })) });
 
+test('keeps titles and institutions with their abbreviations', () => {
+  for (const text of [
+    'He met the U.S. President.',
+    'The U.S. Senate passed the bill.',
+    'The U.K. Government cut 500 jobs.',
+    'The firm Acme Inc. Chief John Smith resigned.',
+    'The U.S. House voted today.',
+    'The U.N. Secretary General arrived.',
+    'She joined the U.S. Navy.',
+    'The U.S. Supreme Court heard the appeal.',
+    'The U.K. Parliament met yesterday.',
+    'The U.S. Department of Labor issued a report.'
+  ]) {
+    assert.deepEqual(splitSentences(text), [text]);
+    assert.deepEqual(extractClaims(text).claims.map(claim => claim.text), [text.slice(0, -1)]);
+  }
+});
+
+test('a capital after an abbreviation can still start a sentence', () => {
+  for (const [first, next] of [
+    ['She moved to the U.S.', 'People were surprised.'],
+    ['The shop closes at 5 p.m.', 'Nobody came to the sale.'],
+    ['They left the U.K.', 'London was quiet.'],
+    ['We flew to the U.S.', 'President Jones stayed home.'],
+    ['They live in the U.S.', 'Government spending rose.'],
+    ['She called Acme Inc.', 'Nobody answered.'],
+    ['He joined the U.N.', 'His family moved.'],
+    ['She visited the U.S.', 'Monday was sunny.'],
+    ['The vote ended at 9 a.m.', 'Senate leaders left.'],
+    ['We sold the firm to Elm Ltd.', 'It closed soon after.']
+  ]) {
+    assert.deepEqual(splitSentences(first + ' ' + next), [first, next]);
+  }
+});
+
 test('splits sentences but keeps decimals, web addresses and quotes whole', () => {
   assert.deepEqual(splitSentences('It rose 3.5 percent. See example.com for more!'), ['It rose 3.5 percent.', 'See example.com for more!']);
   assert.deepEqual(splitSentences('He said "prices will rise." People were surprised.'), ['He said "prices will rise."', 'People were surprised.']);
@@ -157,11 +192,28 @@ test('list items keep their subject from a heading and full sentences stand alon
   assert.deepEqual(texts('- cures asthma\n- Tomato soup'), []);
 
   for (const nonClaimList of [
-    'Menu:\n- Tomato soup\n- Garden salad\n- Grilled fish\n- Soups of the day',
-    'Our seasonal dinner menu:\n- Roasted squash soup\n- Garden salad with herbs',
+    'Menu:\n- Tomato soup\n- Garden salad\n- Grilled fish',
     'Our speakers tonight:\n- Alice Smith\n- Bob Jones\n- Carol White',
     '- Alice Smith\n- Bob Jones\n- Alexander Graham Bell'
   ]) assert.deepEqual(extractClaims(nonClaimList).claims, [], nonClaimList);
+
+  for (const longMenuList of [
+    'Menu:\n- Tomato soup\n- Soups of the day',
+    'Our seasonal dinner menu:\n- Roasted squash soup\n- Garden salad with herbs'
+  ]) {
+    const { claims } = extractClaims(longMenuList);
+    assert.ok(claims.length > 0, longMenuList);
+    assert.ok(claims.every(claim => !('heading' in claim)), longMenuList);
+  }
+  assert.deepEqual(texts('Menu:\n- Tomato soup\n- Soups of the day'), ['Soups of the day']);
+  assert.deepEqual(texts('Our seasonal dinner menu:\n- Roasted squash soup\n- Garden salad with herbs'),
+    ['Roasted squash soup', 'Garden salad with herbs']);
+});
+
+test('long list items under a heading stay listed even when their verb is not recognized', () => {
+  const { claims } = extractClaims('Facts about vaccines:\n- Vaccines contain tiny microchips\n- Most doctors own pharmacy shares');
+  assert.deepEqual(claims.map(claim => claim.text), ['Vaccines contain tiny microchips', 'Most doctors own pharmacy shares']);
+  assert.ok(claims.every(claim => !('heading' in claim)));
 });
 
 test('CRLF list lines with • bullets and a non-ASCII heading keep their characters', () => {
@@ -305,6 +357,53 @@ test('comparison keeps changes beyond floating point precision visible', () => {
   assert.deepEqual(compareTexts('1,200.50 percent', '01200.500%').numbers, []);
 });
 
+test('comparison lists an amount when its size, unit, currency or minus sign changed', () => {
+  for (const [original, post, ...numbers] of [
+    ['It cost $5 million.', 'It cost $5 billion.', '$5 billion'],
+    ['It weighs 5 kg.', 'It weighs 5 tons.', '5 tons'],
+    ['Rent rose $5.', 'Rent rose €5.', '€5'],
+    ['Rent rose $5.', 'Rent rose 5.', '5'],
+    ['Rent rose 5.', 'Rent rose $5.', '$5'],
+    ['Rent rose US$5.', 'Rent rose C$5.', 'C$5'],
+    ['It fell to -5 degrees.', 'It fell to 5 degrees.', '5 degrees'],
+    ['It fell to 5 degrees.', 'It fell to minus 5 degrees.', '-5 degrees'],
+    ['They lost $5.', 'They lost -$5 and $-6.', '-$5', '-$6'],
+    ['It was 5°C.', 'It was 5°F.', '5°F'],
+    ['It rose 5 percent.', 'It rose 5 percentage points.', '5 percentage points'],
+    ['The pipe is 5 m long.', 'The pipe is 5M long.', '5M'],
+    ['It weighs 10-20 kg.', 'It weighs 10-20 tons.', '10 tons', '20 tons'],
+    ['It costs $5-10.', 'It costs €5-10.', '€5', '€10'],
+    ['Two million came.', '2 thousand came.', '2 thousand'],
+    ['It took five days.', 'It took 5 weeks.', '5 weeks'],
+    ['Twenty-five came.', '5 came.', '5'],
+    ['Two came.', 'Three came.'],
+    ['It rose 5 percent.', 'It rose 5.', '5'],
+    ['It rose 4%.', 'It rose 5 percent.', '5%'],
+    ['It weighs 4 kg.', 'It weighs 5\u00a0 kg.', '5 kg'],
+    ['It weighs 5t.', 'It weighs 5 kg.', '5 kg'],
+    ['It cost $5 and 10 people came.', '10 people came.'],
+    ['Bring:\n- 5\n- 6 kg', 'Bring:\n- 4\n- 6 kg', '4']
+  ]) assert.deepEqual(compareTexts(original, post).numbers, numbers, `${original} ${post}`);
+});
+
+test('comparison treats other ways to write the same amount as equal', () => {
+  for (const group of [
+    ['$5 million', '$5m', '$5 m', '$5M', '$5,000,000', 'US$5 million', '5 million dollars', '5,000,000 USD', 'a $5-million deal', 'five million dollars'],
+    ['5 million', '5,000,000', '5M', '5m people'],
+    ['$1.5bn', '$1,500 million', '$1,500,000,000'],
+    ['-5 degrees', '−5 degrees', '–5°', 'minus 5 degrees', '-5°C'],
+    ['-$5', '−$5', '$-5', 'minus 5 dollars'],
+    ['10-20 kg', '10–20 kg', '10 to 20 kg', '10 kg to 20 kg', 'between 10 and 20 kg', '10-20 kilograms'],
+    ['5 to 10 million', '5 million to 10 million', '5,000,000-10,000,000'],
+    ['$5-10', '$5 to $10', 'between $5 and 10'],
+    ['5 kg', '5kg', '5-kg', '5 kilos'],
+    ['£5', '5 pounds', '5 GBP'], ['5 lb', '5 pounds'], ['¥5', '5 yen'], ['¥5', '5 yuan'], ['5 €', '€5', 'EUR 5'],
+    ['5 m', '5m', '5 metres'],
+    ['5 kg', '5'], ['5t', '5 tonnes'], ['Type 5T', 'Type 5'], ['5 km/h', '5 kilometres per hour'],
+    ['On 2026-12-30', '30 12 2026'], ['COVID-19', 'Covid 19'], ['10 minus 5', '10 and 5'], ['The 1990s', '1990']
+  ]) for (const original of group) for (const post of group) assert.deepEqual(compareTexts(original, post).numbers, [], `${original} / ${post}`);
+});
+
 test('comparing ignores case, number style and the month of May', () => {
   const same = compareTexts('The town of 2,000 people grew by 5 percent.', 'the town of 2000 people grew by 5%');
   assert.deepEqual(same.numbers, []);
@@ -399,6 +498,22 @@ test('ignores navigation prompts without dropping claims about reader activity',
   const result = extractClaims([...prompts, ...facts].join('\n'));
   assert.deepEqual(result.claims.map(claim => claim.text), facts);
   assert.equal(result.skipped, 0);
+});
+
+test('ignores bylines, photo credits and publication dates without dropping claims that start like them', () => {
+  const credits = [
+    'By John Smith | Dec 30, 2026', 'By Jane Doe, Staff Writer', 'By José de la Cruz and Mary-Jane O’Neil', 'By John Smith, Jane Doe and Ann Lee, senior health reporter',
+    'Photo: John Smith/AP', 'Image: Getty Images', 'Photo credit: Jane Doe via Reuters', 'Photo: AFP via Getty Images', 'Video credit: Jane Doe',
+    'Published December 30, 2026', 'Last updated: 30 Dec 2026, 10:15 GMT'
+  ];
+  const facts = [
+    'By 2030 the city will ban cars', 'By Monday the city had banned cars', 'By January 2027 the bridge will close', 'By Friday, Paris had banned cars', 'By Friday Paris Banned Cars',
+    'Video: Mayor Bans Cars', 'Photo: Bridge Collapses After Storm', 'Image: Mayor Sues Reuters', 'By Banning Cars, Paris Cut Smog',
+    'Photo editing changes how people see news', 'Photo: The bridge collapsed after the storm',
+    'Published December 30, 2026, the report says crime fell', 'Published studies link coffee to better sleep'
+  ];
+  for (const line of credits) assert.deepEqual(extractClaims(line).claims, [], line);
+  for (const line of facts) assert.deepEqual(extractClaims(line).claims.map(claim => claim.text), [line]);
 });
 
 test('text mostly in another writing system is not English', () => {
@@ -648,4 +763,14 @@ test('only reports that are not saved yet are added, and a changed one gets a ne
   const added = reportsToAdd([], [one, changed, savedReport('a1', { skipped: 3 }), one]);
   assert.equal(added.length, 3);
   assert.equal(new Set(added.map(report => report.id)).size, 3);
+});
+
+test('quote attribution survives links, backups and Markdown without changing the evidence status', () => {
+  const report = savedReport('garden', {}, {}, { quoted: true, speaker: 'Mira' });
+  const linked = fromLinkData(toLinkData(report));
+  assert.equal(linked.claims[0].quoted, true);
+  assert.equal(linked.claims[0].speaker, 'Mira');
+  assert.deepEqual(claimStatus(linked.claims[0]), claimStatus(report.claims[0]));
+  assert.deepEqual(fromBackup(bytesOf(toBackup([report]))), [report]);
+  assert.match(toMarkdown(linked), /Quoted statement: Mira/);
 });

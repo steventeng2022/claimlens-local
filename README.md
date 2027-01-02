@@ -15,14 +15,15 @@ It is based on [ClaimLens](https://github.com/steventeng2022/claimlens), a Tradi
 ## What it does
 
 - Splits text into up to eight claims and sets opinions aside. In a longer text you can see the sentences that were left out and add any of them.
-- Keeps short list items from `-`, `*`, `•` and numbered lists, joining verb phrases such as "cures asthma" with their list heading and marking them as joined so they are not mistaken for a single line in the post. Items that are already full sentences stand on their own, and menus or lists of names are not turned into claims.
-- Lets you edit a claim or split it in two. Put the cursor where the second claim starts and choose **Split at cursor**. Review both parts before saving. Existing sources stay with the first claim.
+- Keeps short list items from `-`, `*`, `•` and numbered lists, joining verb phrases such as "cures asthma" with their list heading and marking them as joined so they are not mistaken for a single line in the post. Items that are already full sentences, or long enough to list on their own, stand on their own; short dishes and lists of names are not turned into claims.
+- For multi-sentence double quotes, shows a separate speaker label when a simple “said” attribution is present. Who said something and whether it is true are separate questions.
+- Lets you edit a claim or split it in two. Put the cursor where the second claim starts and choose **Split at cursor**. Review both parts before saving. Existing sources stay with the first claim. Editing the text clears its previous quote attribution or list-heading note.
 - Flags warning signs, such as unnamed sources, absolute wording, cause-and-effect claims, sensational wording and appeals to common knowledge, each with a question to answer. The words that caused a sign are marked in the claim.
 - Suggests search words and links to Google Fact Check, Snopes, Full Fact, Google Scholar and Wikipedia.
 - Sets each claim's status from the sources you add: supported, contradicted, sources disagree, missing context, out of date or no evidence yet.
 - Takes selected text from any page with a bookmark button. The **About** page has the link to drag to your bookmarks bar.
 - Copies the report as a link that opens the same report in another browser. The whole report is inside the link, so there is no server. A report from a link is marked as someone else's and saved only if you choose to.
-- Compares a post with its source on the **Compare** page: words that differ, numbers only in the post, careful words that are gone and new warning signs. It takes up to 5,000 characters for each text and saves nothing.
+- Compares a post with its source on the **Compare** page: words that differ, numbers only in the post (with their minus sign, currency, size and unit), careful words that are gone and new warning signs. It takes up to 5,000 characters for each text and saves nothing.
 - Has a **Practice** page: read a made-up post, tick what is worth checking, and see what ClaimLens found. A round has six posts. Only your best score is saved, in this browser.
 - Copies the report as Markdown and keeps the last 12 reports in the browser.
 - Saves all reports as one backup file on the **History** page and restores them there or in another browser. Restoring adds the reports that are missing and never removes one. If they do not all fit, it asks first.
@@ -38,6 +39,12 @@ To run the tests, use Node.js 20 or later:
 
 ```bash
 npm test
+```
+
+The random text test uses seed `122` and 100 cases by default. A failure prints the seed, case number and a reduced input. To try a longer run with another seed, set `CLAIMLENS_SEED` and `CLAIMLENS_CASES` before running the test. For example, in a POSIX shell:
+
+```bash
+CLAIMLENS_SEED=859463 CLAIMLENS_CASES=2000 node --test test/random-text.test.js
 ```
 
 ## How it works

@@ -132,7 +132,21 @@
 
   const NAVIGATION = /^(?:read more (?:at|on) |follow us (?:for|on) |click here to |share (?:on|via) (?:facebook|twitter|x|linkedin|whatsapp|reddit|pinterest|telegram|email)\b|sign up for (?:our |the )?(?:newsletter|updates|emails)\b|all rights reserved\b)/i;
 
-  const api = { RULES, OPINION, HARD_SIGNS, NAVIGATION };
+  // Lines around an article that name who made it, or when. The whole line must look like one,
+  // so "By 2030 the city will ban cars" and "Published December 30, 2026, the report was wrong" stay claims.
+  const NAME = String.raw`\p{Lu}[\p{L}\p{M}'’.-]*(?: (?:(?:de|da|del|di|la|van|von|der|den|bin|al) )*\p{Lu}[\p{L}\p{M}'’.-]*){0,3}`;
+  const NAMES = String.raw`${NAME}(?:(?:, | and | & |, and )${NAME}){0,5}`;
+  const DAY = String.raw`(?:${MONTH} \d{1,2},? \d{4}|\d{1,2} ${MONTH} \d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})`;
+  // A plain "Photo:" or "Video:" can also start a headline, so it needs one of these at the end.
+  const AGENCY = String.raw`(?:AP|AFP|EPA|UPI|PA(?: Media)?|(?:The )?Associated Press|Reuters|Bloomberg|Xinhua|NASA|Getty(?: Images)?|Shutterstock|iStock|Alamy|Unsplash|Pexels|Pixabay|Flickr|Wikimedia Commons)`;
+  const CREDITS = [
+    new RegExp(String.raw`^(?:By|BY) (?!\p{L}+ing\b|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b|${MONTH}(?: |$))${NAMES}(?:,? (?:[\p{L}-]+ ){0,3}(?:[Ww]riter|[Rr]eporter|[Ee]ditor|[Cc]orrespondent|[Cc]olumnist|[Cc]ontributor|[Jj]ournalist))?(?: ?[|•·] ?.*)?$`, 'u'),
+    new RegExp(String.raw`^(?:Photo(?:graph|s)?|Image|Picture|Illustration|Video)(?: [Cc]redits?| [Bb]y| [Cc]ourtesy(?: of)?): ?${NAME}(?:(?: ?[\/|,&] ?| and | via )${NAME}){0,5}$`, 'u'),
+    new RegExp(String.raw`^(?:Photo(?:graph|s)?|Image|Picture|Illustration|Video): ?(?:${NAME}(?: ?[\/|] ?| via )){0,3}${AGENCY}$`, 'u'),
+    new RegExp(String.raw`^(?:(?:First |Last )?(?:Published|Updated|Posted)|(?:First|Last) (?:published|updated|posted))(?: on|:)? ${DAY}(?:,?(?: at)? \d{1,2}:\d{2}.{0,12})?$`, 'u')
+  ];
+
+  const api = { RULES, OPINION, HARD_SIGNS, NAVIGATION, CREDITS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClaimLensRules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
