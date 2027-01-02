@@ -321,6 +321,24 @@ test('keeps the most checkable sentences in their original order and counts the 
   assert.match(claims.at(-1).text, /^Studies show/);
 });
 
+test('search words focus on the reported claim instead of a long introduction', () => {
+  assert.equal(keywords('The minister of health in a televised speech on Tuesday evening said that coffee cures cancer.'), 'coffee cures cancer');
+  assert.equal(keywords('Residents of the small coastal town of Larkfield were told that tap water causes hair loss.'), 'tap water hair loss');
+  assert.equal(keywords('According to the local transit authority, trains stop at noon.'), 'trains stop noon');
+  assert.equal(keywords('The review panel concluded that the U.S. bridge needs repairs.'), 'U.S. bridge needs repairs');
+});
+
+test('short or incomplete reported claims keep the subject, and unrelated clauses stay intact', () => {
+  assert.equal(keywords('The hospital said that it would reopen.'), 'hospital reopen');
+  assert.equal(keywords('The train left before the conductor said that.'), 'train left conductor');
+  assert.equal(keywords('The tool that cuts glass also cuts tile.'), 'tool cuts glass tile');
+});
+
+test('search words keep both parts of a place name at the four-word limit', () => {
+  assert.equal(keywords('Officials say rail services in New Zealand have resumed.'), 'Officials rail New Zealand');
+  assert.equal(keywords('Flights resumed yesterday from Boston to New York.'), 'Flights resumed New York');
+});
+
 test('search words keep the topic and drop filler', () => {
   assert.equal(keywords('Studies prove that coffee always improves memory by 40%'), 'coffee memory');
 });
