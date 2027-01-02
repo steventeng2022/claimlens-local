@@ -228,20 +228,35 @@
   // Dotted abbreviations that say nothing about the topic.
   const NOT_SEARCH_WORDS = new Set(['a.m', 'p.m', 'e.g', 'i.e']);
 
-  function keywords(text) {
-    const words = wordsIn(text);
+  function topicWords(words) {
     const topic = new Map();
     for (const [i, word] of words.entries()) {
       const key = word.toLowerCase();
       if (key.length < 2 || /^\d+$/.test(key) || /['’]/.test(key) || STOPWORDS.has(key) || NOT_SEARCH_WORDS.has(key.replace(/\.$/, '')) || topic.has(key)) continue;
-      // Keep "New" only with a capitalized search word and room for both.
-      if (words[i - 1] === 'New' && /^\p{Lu}/u.test(word) && topic.size + 1 < MAX_KEYWORDS) {
+      // Reserve two slots so "New York" stays together at the limit.
+      if (words[i - 1] === 'New' && /^\p{Lu}/u.test(word) && !topic.has('new')) {
+        if (topic.size === MAX_KEYWORDS - 1) topic.delete([...topic.keys()].pop());
         topic.set('new', 'New');
       }
       topic.set(key, word);
       if (topic.size === MAX_KEYWORDS) break;
     }
-    return topic.size ? [...topic.values()].join(' ') : words.slice(0, 6).join(' ');
+    return [...topic.values()];
+  }
+
+  const REPORTING = /\b(?:says?|said|told(?:\s+(?:me|us|them))?|announced|reported|concluded|confirmed|warned|found|claims?|claimed|suggests?|suggested)\s+that\b/i;
+  const SOURCE_PREFIX = /^\s*according to\s+[^,]+,/i;
+
+  function keywords(text) {
+    const intro = REPORTING.exec(text) || SOURCE_PREFIX.exec(text);
+    if (intro) {
+      const claim = topicWords(wordsIn(text.slice(intro.index + intro[0].length)));
+      // "The hospital said that it would reopen" needs the subject from the introduction.
+      if (claim.length >= 2) return claim.join(' ');
+    }
+    const words = wordsIn(text);
+    const topic = topicWords(words);
+    return topic.length ? topic.join(' ') : words.slice(0, 6).join(' ');
   }
 
   const toSet = words => new Set(words.split(' '));
