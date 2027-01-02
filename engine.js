@@ -2,7 +2,7 @@
 // whether a claim is true: a claim's status comes only from the sources the reader adds.
 (function (root) {
   const isNode = typeof module !== 'undefined' && module.exports;
-  const { RULES, OPINION, HARD_SIGNS, NAVIGATION } = isNode ? require('./rules.js') : root.ClaimLensRules;
+  const { RULES, OPINION, HARD_SIGNS, NAVIGATION, CREDITS } = isNode ? require('./rules.js') : root.ClaimLensRules;
 
   const MAX_CLAIMS = 8;
   // Sentences kept for the reader to add. More than this could fill the browser's storage.
@@ -47,6 +47,7 @@
   // After a time such as "5 p.m.", a weekday or a date belongs to the same sentence.
   const CLOCK = /\b[ap]\.m\.$/i;
   const DAY = /^(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?\b|(?:January|February|March|April|May|June|July|August|September|October|November|December) \d|(?:Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec)\.$)/;
+  const MONTH = '(?:January|February|March|April|May|June|July|August|September|October|November|December)';
   // Keep initials at the start or after a name with the capitalized word that follows.
   const NAME_INITIAL = /(?:^|(?:\p{Lu}[\p{L}'’-]+|\p{Lu}\.)\s)\p{Lu}\.$/u;
 
@@ -63,6 +64,42 @@
   // Flags and hearts often precede a name. Check the first character of each whole emoji.
   const FLAG_OR_HEART = /^[\p{Regional_Indicator}🏳🏴🏁🚩🎌❤♥❣💕💞💓💗💖💘💝💟💔🩷🧡💛💚💙🩵💜🤎🖤🩶🤍]/u;
 
+  const TITLES = '(?:President|Senate|Government|House|Secretary|Navy|Supreme Court|Parliament|Department)';
+  const INSTITUTION = new RegExp(String.raw`^${TITLES}\b`);
+  // A time, such as "yesterday", "in late 2020", "last week", "on March 3, 2021" or "two years ago".
+  const TIME_PHRASE = String.raw`(?:yesterday|today|tomorrow|tonight` +
+    String.raw`|(?:in|by|since|during|until) (?:(?:early|mid|late)[ -])?(?:the )?(?:${MONTH} )?\d{4}s?|(?:in|by|since|during|until|last|this|next) ${MONTH}` +
+    String.raw`|(?:on |last |this |next )(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|${MONTH} \d{1,2})(?: morning| afternoon| evening| night|, \d{4})?` +
+    String.raw`|(?:last|this|next|every) (?:week|weekend|month|year|spring|summer|autumn|fall|winter|night|morning)` +
+    String.raw`|(?:an?|\d+|one|two|three|four|five|six|seven|eight|nine|ten|several|some|many) (?:hour|day|week|month|year|decade)s? (?:ago|later))`;
+  // "Senate.", "House in 2020." and "Department of Labor about it," have no verb, so they are not sentences.
+  const INSTITUTION_ONLY = new RegExp(String.raw`^${TITLES}(?: of (?:the )?\p{Lu}\p{L}+)?` +
+    String.raw`(?: ${TIME_PHRASE}| (?:about|for|with|against|on|before) (?:it|this|that|him|her|them)| again| twice)*["”’)\]]*[.,;:!?]`, 'iu');
+  // What can stand before "the U.S. Senate" in one sentence. Each is tested on the words before "the".
+  const BEFORE_INSTITUTION = [
+    // Only a time so far. "Yesterday the U.S." is not a sentence.
+    new RegExp(String.raw`^(?:${TIME_PHRASE}|now|then|later|recently|meanwhile|however|instead|again|once|finally),?$`, 'i'),
+    // An opening part that ends with a comma, such as "After long talks,".
+    /^(?:After|Although|As|At|Because|Before|By|Despite|During|For|If|In|On|Since|Under|Unless|Until|When|While|With|Without) [^,]*,$/,
+    // A word that starts a new statement, in which the institution acts.
+    /\b(?:that|whether|because|if|when|while|although|though|unless|after|before|sa(?:id|ys?)|claim(?:ed|s)?|believes?|hop(?:ed|es?)|sure|by)$/,
+    // A verb that is more often done to an institution than to a country. "Visited" and "left" are not here.
+    /\b(?:met|meet(?:s|ing)?|told|tell(?:s|ing)?|lobb(?:y|ied|ies|ying)|(?:accus|advis|critici[sz]|invit|prais|su|urg)(?:e|ed|es|ing)|(?:ask|brief|call|elect|join|petition|thank|warn)(?:ed|s|ing)?)$/
+  ];
+
+  // A capital may continue a title ("the U.S. President") or start a new sentence.
+  function continuesTitle(current, piece) {
+    if (/\b(?:Inc|Ltd|Corp|Co)\.$/.test(current)) return /^(?:Chief|CEO|Chair|Director)\b/.test(piece);
+    if (!INSTITUTION.test(piece)) return false;
+    const country = /(?:^|\s)(?:[A-Z]\.){2,}$/.exec(current);
+    if (!country) return false;
+    if (INSTITUTION_ONLY.test(piece)) return true;
+    const before = current.slice(0, country.index).replace(/^[\s"“‘'(\[•*-]+/, '');
+    if (/^(?:The)?$/.test(before)) return true;
+    const the = before.search(/ the$/);
+    return the > 0 && BEFORE_INSTITUTION.some(pattern => pattern.test(before.slice(0, the)));
+  }
+
   function splitSentences(text) {
     const sentences = [];
     if (emojiRun) {
@@ -75,7 +112,7 @@
       let current = '';
       // A sentence ends at . ! ? or … followed by a space, so 3.5 and example.com stay whole.
       for (const piece of line.split(/(?<=[.!?…]["”’')\]]*)\s+/)) {
-        const carriesOn = TITLE.test(current) ||
+        const carriesOn = TITLE.test(current) || continuesTitle(current, piece) ||
           (/…["”’')\]]*$/.test(current) && /^\p{Ll}/u.test(piece)) ||
           (ABBREVIATION.test(current) && /^[a-z\d]/.test(piece)) ||
           (CLOCK.test(current) && DAY.test(piece)) ||
@@ -281,20 +318,108 @@
     return { text, flags, opinion: isOpinion(text, flags), query: keywords(text), evidence: [] };
   }
 
+  // Find complete outer double quotes before splitting their sentences. A new
+  // opening mark at the start of a paragraph can continue the same quotation.
+  function* completeQuotes(text) {
+    const stack = [];
+    let start = 0, continuation = [], atLineStart = true, slashes = 0;
+    for (let i = 0; i < text.length; i++) {
+      const mark = text[i];
+      const paragraphStart = atLineStart;
+      if (/[\r\n\u2028\u2029]/.test(mark)) {
+        atLineStart = true;
+      } else if (/\S/.test(mark)) {
+        // An ordinary paragraph after an unclosed quote is not quoted speech.
+        if (paragraphStart && stack.length && mark !== stack[0]) stack.length = 0;
+        atLineStart = false;
+      }
+      if (mark === '\\') { slashes++; continue; }
+      const escaped = slashes % 2 !== 0;
+      slashes = 0;
+      if (!/["“”]/.test(mark) || escaped) continue;
+      const before = text[i - 1] || ' ';
+      const after = text[i + 1] || ' ';
+      const opens = mark === '“' || (mark === '"' && /[\s:;,(\[—–-]/.test(before) && /\S/.test(after));
+      const closes = mark === '”' || (mark === '"' && /\S/.test(before) && /[^\p{L}\p{N}]/u.test(after));
+      if (!stack.length) {
+        if (opens) { start = i; continuation = []; stack.push(mark); }
+      } else if (paragraphStart && stack.length === 1 && opens && stack[0] === mark) {
+        continuation.push(i);
+      } else if (closes && stack.at(-1) === (mark === '”' ? '“' : '"')) {
+        stack.pop();
+        if (!stack.length) {
+          const parts = [];
+          let from = start + 1;
+          for (const at of continuation) { parts.push(text.slice(from, at)); from = at + 1; }
+          parts.push(text.slice(from, i));
+          yield { start, end: i + 1, body: parts.join('') };
+        }
+      } else if (opens) {
+        stack.push(mark);
+      }
+    }
+  }
+
+  // Recognize simple speech attributions, not an arbitrary sentence containing
+  // the word "said". Pronouns do not establish a speaker's identity.
+  const NAME = String.raw`\p{Lu}[\p{L}'’-]{0,63}(?:[ \t]+\p{Lu}[\p{L}'’-]{0,63}){0,3}`;
+  const SPEAKER = String.raw`(?:(?:[Tt]he|[Aa]n?)[ \t]+[\p{L}'’-]{1,64}(?:[ \t]+[\p{L}'’-]{1,64}){0,2}|${NAME}|[Hh]e|[Ss]he|[Tt]hey|[Ww]e|I)`;
+  const SAID = String.raw`(?:(${SPEAKER})[ \t]+[Ss]aid|[Ss]aid[ \t]+(${SPEAKER}))`;
+  const BEFORE_QUOTE = new RegExp(String.raw`(^|[.!?…\r\n\u2028\u2029])[ \t]*${SAID}[ \t]*(?:[:,][ \t]*)?$`, 'u');
+  // Consume only simple qualifiers on the same line, never a following sentence.
+  const ROLE = String.raw`(?:,[ \t]*(?:the|an?)[ \t]+[\p{L}'’-]+(?:[ \t]+(?:of|at|in|for)[ \t]+${NAME})?)`;
+  const WHEN = String.raw`(?:[ \t]+on[ \t]+${NAME})`;
+  const AFTER_QUOTE = new RegExp(String.raw`[ \t]*(?:,[ \t]*)?${SAID}${ROLE}?${WHEN}?[ \t]*(?:[.!?…]|(?=$|[\r\n\u2028\u2029]))`, 'uy');
+
+  function claimSentences(text) {
+    const sentences = [];
+    let cursor = 0;
+    const ordinary = part => {
+      for (const sentence of splitSentences(part)) sentences.push({ sentence });
+    };
+    for (const { start, end, body } of completeQuotes(text)) {
+      // Leave the existing wording of single-sentence quotations unchanged.
+      const parts = splitSentences(body.replace(/,\s*$/, ''));
+      if (parts.length < 2) continue;
+      let before = text.slice(cursor, start);
+      const leading = BEFORE_QUOTE.exec(before);
+      // Do not detach an embedded quotation from its surrounding statement.
+      if (!leading && !/(?:^|[.!?…:\r\n\u2028\u2029])[ \t]*$/.test(before)) continue;
+      if (leading) before = before.slice(0, leading.index + leading[1].length);
+      AFTER_QUOTE.lastIndex = end;
+      const trailing = AFTER_QUOTE.exec(text);
+      // If the quotation continues into a clause we can't identify, let the
+      // normal sentence splitter keep the wording together. Don't invent a
+      // speaker label or detach the rest as an independently checkable claim.
+      if (!trailing && !/[.!?…]\s*$/.test(body) && /^[ \t]*(?:,[ \t]*)?[\p{L}\p{N}]/u.test(text.slice(end))) continue;
+      ordinary(before);
+      cursor = trailing ? AFTER_QUOTE.lastIndex : end;
+      const first = leading && (leading[2] || leading[3]);
+      const last = trailing && (trailing[1] || trailing[2]);
+      const speaker = first && last && first.toLowerCase() !== last.toLowerCase() ? '' : first || last;
+      const identified = speaker && !/^(?:he|she|they|we|I)$/i.test(speaker);
+      for (const sentence of parts) {
+        sentences.push({ sentence, quoted: true, ...(identified ? { speaker } : {}) });
+      }
+    }
+    ordinary(text.slice(cursor));
+    return sentences;
+  }
+
   function extractClaims(text) {
     const seen = new Set();
-    const candidates = splitSentences(text)
-      .map(claimFromSentence)
-      .filter(sentence => !NAVIGATION.test(sentence))
-      .filter(sentence => {
-        if (wordsIn(sentence).length < MIN_WORDS) return false;
-        const key = sentence.replace(/[.!…]+$/, '').toLowerCase();
+    const candidates = claimSentences(text)
+      .map(({ sentence, ...source }) => ({ text: claimFromSentence(sentence), ...source }))
+      .filter(({ text }) => !NAVIGATION.test(text) && !CREDITS.some(pattern => pattern.test(text)))
+      .filter(({ text }) => {
+        if (wordsIn(text).length < MIN_WORDS) return false;
+        const key = text.replace(/[.!…]+$/, '').toLowerCase();
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       })
-      .map((sentence, order) => {
-        const claim = newClaim(sentence);
+      .map(({ text, ...source }, order) => {
+        const claim = { ...newClaim(text), ...source };
         const weight = RULES.filter(rule => claim.flags.includes(rule.id)).reduce((sum, rule) => sum + rule.weight, 0);
         return { order, weight, ...claim };
       });
@@ -303,8 +428,11 @@
     const checkable = candidates.filter(claim => claim.flags.join() !== 'pressure');
     const chosen = new Set([...checkable].sort((a, b) => b.weight - a.weight || a.order - b.order).slice(0, MAX_CLAIMS));
     const kept = checkable.filter(claim => chosen.has(claim)).map(({ order, weight, ...claim }) => claim);
-    const more = checkable.filter(claim => !chosen.has(claim)).slice(0, MAX_MORE).map(claim => claim.text);
-    return { claims: kept, skipped: checkable.length - kept.length, more, pressure };
+    const extra = checkable.filter(claim => !chosen.has(claim)).slice(0, MAX_MORE);
+    const result = { claims: kept, skipped: checkable.length - kept.length, more: extra.map(claim => claim.text), pressure };
+    // Keep the existing string list. null means unquoted, '' means speaker unknown.
+    if (extra.some(claim => claim.quoted)) result.moreSpeakers = extra.map(claim => claim.quoted ? claim.speaker || '' : null);
+    return result;
   }
 
   function claimStatus(claim) {
@@ -338,6 +466,7 @@
     if (report.sourceUrl) lines.push(`Original post: ${report.sourceUrl}`, '');
     report.claims.forEach((claim, index) => {
       lines.push(`## ${index + 1}. ${claim.text}`, '', `Status: ${claimStatus(claim).label}`, '');
+      if (claim.quoted) lines.push(`Quoted statement: ${claim.speaker || 'speaker not identified'}`, '');
       for (const item of claim.evidence) {
         lines.push(`- [${RELATIONSHIPS[item.relationship]}] ${item.title}${item.url ? ` ${item.url}` : ''}`);
         if (item.excerpt) lines.push(`  ${item.excerpt}`);
@@ -352,7 +481,7 @@
   function toLinkData(report) {
     const data = {
       v: 1, date: report.date, sourceUrl: report.sourceUrl, isDemo: report.isDemo, notEnglish: report.notEnglish, pressure: report.pressure, skipped: report.skipped,
-      claims: report.claims.map(({ text, opinion, query, evidence }) => ({ text, opinion, query, evidence }))
+      claims: report.claims.map(({ text, opinion, query, evidence, quoted, speaker }) => ({ text, opinion, query, evidence, quoted, speaker }))
     };
     const bytes = new TextEncoder().encode(JSON.stringify(data));
     if (bytes.length > MAX_LINK_DATA) return '';
@@ -384,6 +513,7 @@
       claims: data.claims.map(claim => {
         const text = required(claim.text);
         return {
+          ...(claim.quoted === true ? { quoted: true, speaker: line(claim.speaker) } : {}),
           text, flags: findFlags(text), opinion: claim.opinion === true, query: line(claim.query),
           evidence: claim.evidence.map(item => {
             if (!Object.hasOwn(RELATIONSHIPS, item.relationship)) throw new TypeError('Unknown relationship');
@@ -418,6 +548,9 @@
     if (data.more !== undefined) {
       if (data.more.length > MAX_MORE) throw new RangeError('Too many sentences');
       saved.more = data.more.map(required);
+      if (Array.isArray(data.moreSpeakers) && data.moreSpeakers.length === saved.more.length) {
+        saved.moreSpeakers = data.moreSpeakers.map(value => value === null ? null : line(value));
+      }
       // Adding a sentence takes one off this number, so it can't be lower than the list is long.
       saved.skipped = Math.max(saved.skipped, saved.more.length);
     }
@@ -481,9 +614,86 @@
     return whole.replace(/^0+(?=\d)/, '') + (decimal ? '.' + decimal : '');
   }
 
-  function numbersIn(text) {
-    return [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)(\s*%|\s+per ?cent\b)?/gi)].map(([, digits, percent]) =>
-      ({ shown: digits.replace(/,$/, '') + (percent ? '%' : ''), key: numberKey(digits) + (percent ? '%' : '') }));
+  // What can follow a number. Words may be in any case. Symbols may not: "5m" can be metres, "5M" cannot.
+  const LETTER = '[\\p{L}\\p{M}\\p{N}]';
+  const after = ([name, words, symbols]) => ({
+    name, tests: [[words, 'iuy'], [symbols, 'uy']].filter(([source]) => source).map(([source, flags]) => new RegExp(`(?:\\s*|-)(?:${source})(?!${LETTER})`, flags))
+  });
+  const SIZES = [
+    [2, 'hundred'], [3, 'thousand', 'k|K'], [5, 'lakhs?'], [6, 'millions?|mln|mn', 'm|M'], [7, 'crores?'], [9, 'billions?|bn', 'b|B'], [12, 'trillions?|tn', 'T']
+  ].map(after);
+  // A name with a space fits either one: "pounds" can be money or weight, and "degrees" can be Celsius.
+  const UNITS = [
+    ['%', 'per ?cent|%'], ['points', 'percentage points?'],
+    ['$', '(?:US |U\\.S\\. )?dollars?|USD|\\$'], ['€', 'euros?|EUR|€'], ['£', 'GBP|£'], ['£ lb', 'pounds?'], ['¥', 'yen|JPY'], ['CNY', 'yuan|CNY'], ['¥ CNY', '¥'], ['₹', 'rupees?|INR|₹'], ['CAD', 'Canadian dollars?|CAD'], ['AUD', 'Australian dollars?|AUD'], ['cent', 'cents?|¢'],
+    ['mcg', 'micrograms?|mcg|[µμ]g'], ['mg', 'milligrams?|mg'], ['g', 'grams?|grammes?', 'g'], ['kg', 'kilograms?|kilos?|kgs?'], ['tonne', 'tonnes?|metric tons?', 't'], ['ton', 'tons?'], ['oz', 'ounces?|oz'], ['lb', 'lbs?'],
+    ['mm', 'millimet(?:er|re)s?|mm'], ['cm', 'centimet(?:er|re)s?|cm'], ['m', 'met(?:er|re)s?', 'm'], ['km', 'kilomet(?:er|re)s?|kms?'], ['inch', 'inch(?:es)?'], ['ft', 'foot|feet|ft'], ['yard', 'yards?'], ['mile', 'miles?'],
+    ['km/h', 'kilomet(?:er|re)s? (?:per|an) hour|km/h|kmh|kph'], ['mph', 'miles? (?:per|an) hour|mph'],
+    ['ml', 'millilit(?:er|re)s?|ml'], ['l', 'lit(?:er|re)s?', 'l|L'], ['gallon', 'gallons?'],
+    ['second', 'seconds?|secs?'], ['minute', 'minutes?|mins?'], ['hour', 'hours?|hrs?', 'h'], ['day', 'days?'], ['week', 'weeks?'], ['month', 'months?'], ['year', 'years?|yrs?'], ['decade', 'decades?'], ['century', 'century|centuries'],
+    ['° °C °F', 'degrees?|°'], ['°C', '(?:degrees? |°\\s?)?(?:Celsius|centigrade)|(?:degrees? |°\\s?)C'], ['°F', '(?:degrees? |°\\s?)?Fahrenheit|(?:degrees? |°\\s?)F']
+  ].map(after);
+  const CURRENCIES = { us$: '$', usd: '$', c$: 'CAD', ca$: 'CAD', cad: 'CAD', a$: 'AUD', au$: 'AUD', aud: 'AUD', eur: '€', gbp: '£', jpy: '¥', cny: 'CNY', '¥': '¥ CNY', inr: '₹', rs: '₹' };
+  // The dash in 10-20, 2026-12-30 and COVID-19 is not a minus sign, so there must be no letter or number before it.
+  const BEFORE = new RegExp(`(?:(?<!${LETTER}|[)\\]_/%°–−-]|[\\d%°]\\s+)([–−-]|minus\\s+))?((?:(?<!${LETTER})(?:US|CA?|AU?|NZ|HK|S))?\\$\\s?|\\p{Sc}\\s?|(?<!${LETTER})(?:USD|EUR|GBP|JPY|CNY|INR|CAD|AUD|Rs\\.?)\\s?)?((?<=\\p{Sc})[–−-])?$`, 'iu');
+  const NUMBER = new RegExp(`\\d+(?:,\\d+)*(?:\\.\\d+)?|(?<!${LETTER}|['’-])(?:${SMALL_NUMBERS.join('|')})(?!${LETTER}|['’])`, 'giu');
+
+  // The longest size or unit at this place in the text.
+  function readAfter(text, at, list) {
+    let found = { name: '', end: at };
+    for (const { name, tests } of list) for (const test of tests) {
+      test.lastIndex = at;
+      if (test.test(text) && test.lastIndex > found.end) found = { name, end: test.lastIndex };
+    }
+    return found;
+  }
+
+  function withZeros(digits, zeros) {
+    const [whole, fraction = ''] = digits.replaceAll(',', '').split('.');
+    return numberKey(whole + fraction.slice(0, zeros).padEnd(zeros, '0') + '.' + fraction.slice(zeros));
+  }
+
+  // Every number with its minus sign, currency, size and unit, so that "$5m" and "5 million dollars" are the same amount.
+  function amountsIn(text) {
+    const amounts = [...text.matchAll(NUMBER)].map(({ 0: written, index }) => {
+      const [before, minus, currency = '', innerMinus] = text.slice(Math.max(0, index - 30), index).match(BEFORE);
+      const symbol = currency.toLowerCase().replace(/[\s.]/g, '');
+      const money = CURRENCIES[symbol] || symbol;
+      const small = SMALL_NUMBERS.indexOf(written.toLowerCase());
+      const numberEnd = index + written.length;
+      let size = readAfter(text, numberEnd, SIZES);
+      const sizeText = text.slice(numberEnd, size.end);
+      // Without a currency, "5 m" is a length, "5T" is no amount, and "5m" can be a length or a size.
+      if (!money && /^[\s-]\p{L}$|^T$/u.test(sizeText)) size = { name: 0, end: numberEnd };
+      const unit = money ? { name: money, end: size.end } : readAfter(text, size.end, UNITS);
+      return {
+        start: index - before.length, end: unit.end, minus: Boolean(minus || innerMinus), digits: small < 0 ? written : String(small), word: small >= 0,
+        zeros: [size.name || 0], unit: unit.name, metres: sizeText === 'm' && !unit.name, currency, sizeText: text.slice(numberEnd, size.end), unitText: text.slice(size.end, unit.end)
+      };
+    });
+    // In "10 to 20 kg" and "$5-10" the unit counts for both numbers. In "5 to 10 million" the size may.
+    amounts.slice(1).forEach((to, i) => {
+      const from = amounts[i];
+      const gap = text.slice(from.end, to.start);
+      const range = /^[^\S\n]?(?:[–−-]|to)[^\S\n]?$/i.test(gap) || gap === ' and ' && /\bbetween $/i.test(text.slice(Math.max(0, from.start - 9), from.start));
+      if (!range) return;
+      if (to.zeros[0] && !from.zeros[0]) from.zeros.push(to.zeros[0]);
+      if (to.unit && !from.unit) Object.assign(from, { unit: to.unit, currency: to.currency, unitText: to.unitText });
+      else if (from.currency && !to.unit) Object.assign(to, { unit: from.unit, currency: from.currency });
+    });
+    return amounts.map(amount => {
+      const { word, minus, digits, unit, currency, sizeText, unitText } = amount;
+      const values = amount.zeros.map(zeros => (minus ? '-' : '') + withZeros(digits, zeros));
+      const keys = values.flatMap(value => unit.split(' ').map(name => `${value} ${name}`));
+      if (amount.metres) keys.push(`${minus ? '-' : ''}${withZeros(digits, 0)} m`);
+      // "5 kg" and "5" are no difference to report, because the page already marks the word "kg". It does not mark $, % and °.
+      const marked = unit && unit !== '%' && !/[\p{Sc}°]/u.test(currency + unitText);
+      return {
+        word, keys, shown: `${minus ? '-' : ''}${currency}${digits}${sizeText}${unit === '%' ? '%' : unitText}`.replace(/\s+/g, ' '),
+        // What this number also stands for in the original, and what it also accepts there when it is in the post.
+        covers: marked ? values.map(value => `${value} any`) : [], accepts: !unit ? values.map(value => `${value} any`) : marked ? values.map(value => `${value} `) : []
+      };
+    });
   }
 
   // A word that says "not", and the cases in which one of them doesn't.
@@ -557,7 +767,7 @@
   }
 
   // Describes how a post differs from its source: the words that are gone, new or moved, as places in the text,
-  // numbers only in the post, careful words that are gone, sentences that lost or gained a "not", and new warning signs. It never says which one is right.
+  // amounts only in the post, careful words that are gone, sentences that lost or gained a "not", and new warning signs. It never says which one is right.
   function compareTexts(original, post) {
     const a = compareWords(original);
     const b = compareWords(post);
@@ -590,8 +800,8 @@
       return joined;
     };
 
-    const known = new Set([...numbersIn(original).map(number => number.key), ...a.map(word => SMALL_NUMBERS.indexOf(word.key)).filter(n => n >= 0).map(String)]);
-    const numbers = [...new Map(numbersIn(post).filter(number => !known.has(number.key)).map(number => [number.key, number.shown])).values()];
+    const known = new Set(amountsIn(original).flatMap(({ keys, covers }) => [...keys, ...covers]));
+    const numbers = [...new Map(amountsIn(post).filter(({ word, keys, accepts }) => !word && ![...keys, ...accepts].some(key => known.has(key))).map(({ keys, shown }) => [keys[0], shown])).values()];
     // The first word of a sentence is put in lower case, except "May", which is usually the month.
     const careful = text => new Set((text.replace(/(^|[.!?…]["”’']?\s+|\n\s*)(?!May\b)(\p{Lu})/gu, (all, before, letter) => before + letter.toLowerCase()).match(CAREFUL) || []));
     const still = careful(post);

@@ -335,9 +335,13 @@ function claimHTML(claim, index) {
   const { status, label } = claimStatus(claim);
   const tone = { SUPPORTED: 'supported', CONTRADICTED: 'contradicted', UNVERIFIED: 'unverified', OPINION: 'opinion' }[status] || 'misleading';
   const showEvidence = !claim.opinion || claim.evidence.length;
+  const attribution = claim.quoted === true
+    ? `<p class="quote-attribution">Quoted statement — ${typeof claim.speaker === 'string' && claim.speaker.trim() ? `attributed to ${escapeHTML(claim.speaker)}` : 'speaker not identified'}. Who said it and whether it is true are separate questions.</p>`
+    : '';
   return `<article class="claim-card" data-claim="${index}">
     <div class="claim-top"><span class="claim-num">Claim ${index + 1}</span><h3>${claimTextHTML(claim)}</h3><span class="status ${tone}">${escapeHTML(label)}</span></div>
     <div class="claim-body">
+      ${attribution}
       ${!claim.opinion ? toolsHTML(claim, index) : ''}
       ${showEvidence ? `<div class="evidence-label">Sources (${claim.evidence.length})</div>
       ${claim.evidence.length ? `<div class="evidence-grid">${claim.evidence.map((item, i) => evidenceHTML(item, i)).join('')}</div>` : '<p class="no-evidence">No sources yet. Add one and the status will update.</p>'}` : `<p class="no-evidence">Opinions don't need evidence, so this one isn't counted.</p>`}
@@ -555,7 +559,10 @@ $('#editForm').addEventListener('submit', event => {
     const text = field.value.replace(/\s+/g, ' ').trim();
     // Preserve custom search words if the reader hasn't changed the text.
     if (i === 0 && text === original.text) return original;
-    const base = i === 0 ? original : { evidence: [], opinion: false };
+    const base = i === 0 ? { ...original } : { evidence: [], opinion: false };
+    // Edited text may no longer be a quote from the original speaker.
+    delete base.quoted;
+    delete base.speaker;
     return { ...base, text, flags: ClaimLensEngine.findFlags(text), query: ClaimLensEngine.keywords(text) };
   });
   current.claims.splice(editingIndex, 1, ...claims);
@@ -611,7 +618,10 @@ $('#moreList').addEventListener('click', event => {
   if (!button) return;
   const index = Number(button.dataset.more);
   const [text] = current.more.splice(index, 1);
-  current.claims.push(ClaimLensEngine.newClaim(text));
+  const [speaker] = current.moreSpeakers?.splice(index, 1) || [];
+  const added = ClaimLensEngine.newClaim(text);
+  if (typeof speaker === 'string') Object.assign(added, { quoted: true, speaker });
+  current.claims.push(added);
   current.skipped--;
   const saved = updateReport();
   // Stay in the list, so the reader can add several in a row.
